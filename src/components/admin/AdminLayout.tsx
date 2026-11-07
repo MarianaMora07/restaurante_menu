@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { toggleDailyMenu, toggleDishAvailability } from '@/app/actions/dishes';
 import { togglePromoActive } from '@/app/actions/promos';
 import { AdminSidebar, sectionTitles } from './AdminSidebar';
+import { DashboardOverview } from './DashboardOverview';
 import { MenuSection } from './MenuSection';
 import { ContornosSection } from './ContornosSection';
 import { PromosSection } from './PromosSection';
@@ -35,7 +36,7 @@ type PromoFlag = { type: 'promo'; id: string; value: boolean };
 
 export function AdminLayout({ categories, dishes, promos, orders, deliveryZones, rateConfig, schedule, menuTemplate }: AdminLayoutProps) {
   const router = useRouter();
-  const [activeSection, setActiveSection] = useState<AdminSection>('menu');
+  const [activeSection, setActiveSection] = useState<AdminSection>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -130,6 +131,7 @@ export function AdminLayout({ categories, dishes, promos, orders, deliveryZones,
             isPending={isPending}
             onDishToggle={handleDishToggle}
             onPromoToggle={handlePromoToggle}
+            onNavigate={setActiveSection}
           />
         </main>
       </div>
@@ -168,6 +170,7 @@ interface ContentRouterProps {
   isPending: boolean;
   onDishToggle: (dishId: string, field: 'is_available' | 'is_daily_menu', value: boolean, action: typeof toggleDishAvailability) => void;
   onPromoToggle: (promoId: string, value: boolean) => void;
+  onNavigate: (section: AdminSection) => void;
 }
 
 function ContentRouter({
@@ -183,8 +186,21 @@ function ContentRouter({
   isPending,
   onDishToggle,
   onPromoToggle,
+  onNavigate,
 }: ContentRouterProps) {
   switch (activeSection) {
+    case 'dashboard':
+      return (
+        <DashboardOverview
+          categories={categories}
+          dishes={dishes}
+          promos={promos}
+          orders={orders}
+          rateConfig={rateConfig}
+          schedule={schedule}
+          onNavigate={onNavigate}
+        />
+      );
     case 'menu':
       return (
         <MenuSection
@@ -232,7 +248,7 @@ function ContentRouter({
     case 'orders':
       return <OrdersLiveSection initialOrders={orders} />;
     case 'delivery-zones':
-      return <DeliveryZonesCard zones={deliveryZones} />;
+      return <DeliveryZonesCard zones={deliveryZones} orders={orders} />;
     case 'schedule':
       return <ScheduleSection schedule={schedule} />;
   }

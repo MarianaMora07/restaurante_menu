@@ -6,6 +6,7 @@ export interface DailyMenuPdfDish {
   description?: string | null;
   ingredients?: string[];
   imageDataUrl?: string | null;
+  isSide?: boolean;
 }
 
 export interface DailyMenuPdfGroup {
@@ -15,7 +16,7 @@ export interface DailyMenuPdfGroup {
 
 export interface DailyMenuPdfSection {
   title: string;
-  layout: 'cards' | 'grid';
+  layout: 'cards';
   groups: DailyMenuPdfGroup[];
 }
 
@@ -38,20 +39,15 @@ const BODY: RGB = [74, 52, 40];
 const SOFT: RGB = [122, 96, 78];
 const LINE: RGB = [226, 208, 180];
 const ROW: RGB = [255, 255, 255];
-const LABEL: RGB = [176, 78, 16];
 
 const TPL_INK: RGB = [28, 28, 28];
 const TPL_PRICE: RGB = [22, 104, 46];
 const TPL_BODY: RGB = [55, 55, 55];
 const TPL_SOFT: RGB = [90, 90, 90];
 const TPL_LINE: RGB = [214, 214, 206];
-const TPL_LABEL: RGB = [22, 104, 46];
 
 const PILL_H = 5.6;
 const PILL_BLOCK = PILL_H + 3.6;
-const LABEL_H = 6.5;
-const ROW_H = 11;
-const ROW_GAP = 2;
 
 function imageFormat(dataUrl: string): 'PNG' | 'JPEG' | 'WEBP' {
   if (dataUrl.startsWith('data:image/png')) return 'PNG';
@@ -81,7 +77,6 @@ export function buildDailyMenuPdf(input: DailyMenuPdfInput): jsPDF {
   const body = hasTemplate ? TPL_BODY : BODY;
   const soft = hasTemplate ? TPL_SOFT : SOFT;
   const line = hasTemplate ? TPL_LINE : LINE;
-  const label = hasTemplate ? TPL_LABEL : LABEL;
   const pillFill = hasTemplate ? TPL_PRICE : GOLD;
   const pillInk: RGB = hasTemplate ? [255, 255, 255] : INK;
 
@@ -207,82 +202,6 @@ export function buildDailyMenuPdf(input: DailyMenuPdfInput): jsPDF {
     return y + PILL_BLOCK;
   }
 
-  function drawGroupLabel(name: string, y: number): number {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7);
-    write(label);
-    const shown = fitText(name.toUpperCase(), contentW * 0.62);
-    doc.text(shown, marginX, y + 3.4);
-    const textW = doc.getTextWidth(shown);
-    if (textW + 6 < contentW) {
-      stroke(line);
-      doc.setLineWidth(0.35);
-      doc.line(marginX + textW + 3, y + 2.3, marginX + contentW, y + 2.3);
-    }
-    return y + LABEL_H;
-  }
-
-  function drawGridCell(
-    dish: DailyMenuPdfDish,
-    x: number,
-    w: number,
-    y: number,
-    h: number,
-  ) {
-    const priceLabel = money(dish.price, '+');
-    const pad = 4.5;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    const priceW = doc.getTextWidth(priceLabel);
-    doc.setFontSize(10.5);
-    const nameMax = w - pad * 2 - priceW - 3;
-    const name = fitText(dish.name, Math.max(8, nameMax));
-    const baseline = y + h * 0.66;
-
-    write(ink);
-    doc.text(name, x + pad, baseline);
-
-    const nameW = doc.getTextWidth(name);
-    const leaderStart = x + pad + nameW + 1.6;
-    const leaderEnd = x + w - pad - priceW - 1.6;
-    if (leaderEnd - leaderStart > 6) {
-      stroke(line);
-      doc.setLineWidth(0.25);
-      doc.setLineDashPattern([0.3, 1.1], 0);
-      doc.line(leaderStart, baseline - 0.8, leaderEnd, baseline - 0.8);
-      doc.setLineDashPattern([], 0);
-    }
-
-    doc.setFontSize(9);
-    write(price);
-    doc.text(priceLabel, x + w - pad, baseline, { align: 'right' });
-  }
-
-  function drawGridRow(
-    left: DailyMenuPdfDish,
-    right: DailyMenuPdfDish | null,
-    y: number,
-    single: boolean,
-  ) {
-    const h = ROW_H;
-    paint(ROW);
-    stroke(line);
-    doc.setLineWidth(0.3);
-    doc.roundedRect(marginX, y, contentW, h, 1.8, 1.8, 'FD');
-
-    const mid = marginX + contentW / 2;
-    if (!single) {
-      stroke(line);
-      doc.setLineWidth(0.25);
-      doc.line(mid, y + 2.2, mid, y + h - 2.2);
-      drawGridCell(left, marginX, contentW / 2, y, h);
-      if (right) drawGridCell(right, mid, contentW / 2, y, h);
-      return;
-    }
-
-    drawGridCell(left, marginX, contentW, y, h);
-  }
-
   function cardLayout(dish: DailyMenuPdfDish) {
     const padX = 5;
     const hasImage = Boolean(dish.imageDataUrl);
@@ -292,7 +211,7 @@ export function buildDailyMenuPdf(input: DailyMenuPdfInput): jsPDF {
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
-    const priceLabel = money(dish.price);
+    const priceLabel = money(dish.price, dish.isSide ? '+' : '');
     const priceW = doc.getTextWidth(priceLabel);
     doc.setFontSize(11);
     const name = fitText(dish.name, Math.max(24, textW - priceW - 4));
@@ -400,40 +319,15 @@ export function buildDailyMenuPdf(input: DailyMenuPdfInput): jsPDF {
 
   for (let s = 0; s < sections.length; s += 1) {
     const section = sections[s];
-    const leadIn = section.layout === 'grid' ? LABEL_H + ROW_H : cardLayout(section.groups[0].dishes[0]).cardH;
+    const leadIn = cardLayout(section.groups[0].dishes[0]).cardH;
     y = ensure(y, PILL_BLOCK + leadIn + 1);
     y = drawPill(section.title, y);
 
-    if (section.layout === 'grid') {
-      for (const group of section.groups) {
-        const pairs: Array<[DailyMenuPdfDish, DailyMenuPdfDish | null]> = [];
-        for (let i = 0; i < group.dishes.length; i += 2) {
-          pairs.push([group.dishes[i], group.dishes[i + 1] ?? null]);
-        }
-        let pendingLabel = true;
-
-        for (const [left, right] of pairs) {
-          const needed = (pendingLabel ? LABEL_H : 0) + ROW_H;
-          if (y + needed > contentBottom) {
-            y = nextPage();
-            pendingLabel = true;
-          }
-          if (pendingLabel) {
-            y = drawGroupLabel(group.name, y);
-            pendingLabel = false;
-          }
-          drawGridRow(left, right, y, right === null);
-          y += ROW_H + ROW_GAP;
-        }
-        y += 1.5;
-      }
-    } else {
-      for (const group of section.groups) {
-        for (const dish of group.dishes) {
-          const cardH = cardLayout(dish).cardH;
-          y = ensure(y, cardH);
-          y = drawCard(dish, y) + 3;
-        }
+    for (const group of section.groups) {
+      for (const dish of group.dishes) {
+        const cardH = cardLayout(dish).cardH;
+        y = ensure(y, cardH);
+        y = drawCard(dish, y) + 3;
       }
     }
 

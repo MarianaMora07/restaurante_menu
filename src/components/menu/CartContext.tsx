@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -18,8 +19,8 @@ interface CartContextValue {
   items: CartItem[];
   count: number;
   total: number;
-  /** Timestamp del último addDish/addDishWithSides (0 = nunca). Para animaciones. */
-  lastAddEvent: number;
+  /** Producto agregado más recientemente; se usa para la confirmación animada. */
+  lastAddEvent: { id: number; name: string } | null;
   addDish: (dish: Dish) => void;
   addDishWithSides: (dish: Dish, sideDishes: { id: string; name: string; price: number }[]) => void;
   incrementItem: (dishId: string) => void;
@@ -112,7 +113,8 @@ function commitItems(update: (prev: CartItem[]) => CartItem[]): void {
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const items = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const [lastAddEvent, setLastAddEvent] = useState(0);
+  const [lastAddEvent, setLastAddEvent] = useState<{ id: number; name: string } | null>(null);
+  const addEventIdRef = useRef(0);
 
   const addDish = useCallback((dish: Dish) => {
     if (!dish.is_available) return;
@@ -125,7 +127,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         item.dishId === dish.id ? { ...item, quantity: item.quantity + 1 } : item
       );
     });
-    setLastAddEvent(Date.now());
+    setLastAddEvent({ id: ++addEventIdRef.current, name: dish.name });
   }, []);
 
   const addDishWithSides = useCallback((dish: Dish, sideDishes: { id: string; name: string; price: number }[]) => {
@@ -139,7 +141,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         item.dishId === dish.id ? { ...item, quantity: item.quantity + 1 } : item
       );
     });
-    setLastAddEvent(Date.now());
+    setLastAddEvent({ id: ++addEventIdRef.current, name: dish.name });
   }, []);
 
   const incrementItem = useCallback((dishId: string) => {

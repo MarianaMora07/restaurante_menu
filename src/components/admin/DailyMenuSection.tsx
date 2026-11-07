@@ -25,6 +25,8 @@ const CATEGORY_ORDER: Record<string, number> = {
   postres: 1000,
 };
 
+const BOTTOM_CATEGORIES = ['bebidas', 'postres'];
+
 function sortCategories(categories: Category[]): Category[] {
   return [...categories].sort((a, b) => {
     const aKey = a.name.toLowerCase();
@@ -59,15 +61,27 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
       groups.push({ category: { id: 'orphans', name: 'Otros', slug: 'otros', display_order: 999, parent_id: null }, dishes: orphans });
     }
 
-    const BOTTOM = ['bebidas', 'postres'];
     const main = groups.filter(
-      (g) => !BOTTOM.includes(g.category.name.toLowerCase()) && g.category.name.toLowerCase() !== 'contornos'
+      (g) => !BOTTOM_CATEGORIES.includes(g.category.name.toLowerCase()) && g.category.name.toLowerCase() !== 'contornos'
     );
     const bottom = groups.filter(
-      (g) => BOTTOM.includes(g.category.name.toLowerCase())
+      (g) => BOTTOM_CATEGORIES.includes(g.category.name.toLowerCase())
     );
     return [...main, ...bottom];
   }, [categories, dailyMain]);
+
+  const mainGroups = useMemo(
+    () =>
+      groupedByCategory.filter(
+        (g) => !BOTTOM_CATEGORIES.includes(g.category.name.toLowerCase()) && g.category.name.toLowerCase() !== 'contornos',
+      ),
+    [groupedByCategory],
+  );
+
+  const bottomGroups = useMemo(
+    () => groupedByCategory.filter((g) => BOTTOM_CATEGORIES.includes(g.category.name.toLowerCase())),
+    [groupedByCategory],
+  );
 
   const previewRef = useRef<HTMLDivElement>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -163,7 +177,7 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
 
       const imageById = new Map<string, string>();
       await Promise.all(
-        dailyMain.map(async (dish) => {
+        [...dailyMain, ...dailySides].map(async (dish) => {
           if (!dish.image_url) return;
           const data = await loadImageAsBase64(dish.image_url);
           if (data) imageById.set(dish.id, data);
@@ -190,16 +204,8 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
         sideGroups.set(group, list);
       }
 
-      const BOTTOM_CATEGORIES = ['bebidas', 'postres'];
-      const mainGroups = groupedByCategory.filter(
-        (g) => !BOTTOM_CATEGORIES.includes(g.category.name.toLowerCase()) && g.category.name.toLowerCase() !== 'contornos',
-      );
-      const bottomGroups = groupedByCategory.filter((g) =>
-        BOTTOM_CATEGORIES.includes(g.category.name.toLowerCase()),
-      );
-
       const sections: DailyMenuPdfSection[] = [];
-      for (const group of [...mainGroups, ...bottomGroups]) {
+      for (const group of mainGroups) {
         sections.push({
           title: group.category.name,
           layout: 'cards',
@@ -209,11 +215,18 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
       if (dailySides.length > 0) {
         sections.push({
           title: 'Contornos',
-          layout: 'grid',
+          layout: 'cards',
           groups: Array.from(sideGroups.entries()).map(([name, sides]) => ({
             name,
-            dishes: sides.map((dish) => toPdfDish(dish, false)),
+            dishes: sides.map((dish) => ({ ...toPdfDish(dish, true), isSide: true })),
           })),
+        });
+      }
+      for (const group of bottomGroups) {
+        sections.push({
+          title: group.category.name,
+          layout: 'cards',
+          groups: [{ name: group.category.name, dishes: group.dishes.map((dish) => toPdfDish(dish, true)) }],
         });
       }
 
@@ -240,6 +253,61 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
   }
 
   const hasContent = dailyMain.length > 0;
+
+  const renderCategoryGroup = (
+    category: Category,
+    dishes: Dish[],
+    key: string,
+    showDivider: boolean,
+  ) => (
+    <div key={key}>
+      {showDivider && <div className="mx-8 border-t border-brand-primary/10" />}
+      <div className="px-8 py-5">
+        <div className="mb-4 flex items-center gap-3">
+          <span className="inline-block rounded-full bg-brand-primary/15 px-3 py-1 font-heading text-[10px] font-bold tracking-[0.2em] text-brand-primary uppercase">
+            {category.name}
+          </span>
+          <span className="text-[10px] text-brand-light/25">{dishes.length} {dishes.length === 1 ? 'plato' : 'platos'}</span>
+        </div>
+        <div className="flex flex-col gap-4">
+          {dishes.map((dish) => (
+            <article key={dish.id} className="flex flex-col gap-2.5">
+              <div className="flex gap-4">
+                {dish.image_url && (
+                  <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-white/[0.06] sm:size-20">
+                    <Image src={dish.image_url} alt={dish.name} fill sizes="80px" className="object-cover" />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <h5 className="font-heading text-sm font-bold text-brand-light sm:text-base">
+                      {dish.name}
+                    </h5>
+                    <DualPrice amount={dish.price} rate={rate} align="end" className="shrink-0 text-xs font-bold text-brand-primary sm:text-sm" />
+                  </div>
+                  {dish.description && (
+                    <p className="mt-1 text-xs leading-relaxed text-brand-light/55 sm:text-sm">
+                      {dish.description}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {dish.ingredients.length > 0 && (
+                <div className="flex flex-wrap gap-1 sm:pl-20">
+                  {dish.ingredients.map((ing) => (
+                    <span key={ing} className="flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-brand-light/50 ring-1 ring-white/[0.06]">
+                      <Check className="size-2.5 shrink-0 text-brand-primary/60" aria-hidden />
+                      {ing}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -357,69 +425,9 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
           </div>
 
           {/* Categorías agrupadas */}
-          {groupedByCategory.map(({ category, dishes: catDishes }, catIdx) => (
-            <div key={category.id}>
-              {catIdx > 0 && <div className="mx-8 border-t border-brand-primary/10" />}
-              <div className="px-8 py-5">
-                <div className="mb-4 flex items-center gap-3">
-                  <span className="inline-block rounded-full bg-brand-primary/15 px-3 py-1 font-heading text-[10px] font-bold tracking-[0.2em] text-brand-primary uppercase">
-                    {category.name}
-                  </span>
-                  <span className="text-[10px] text-brand-light/25">{catDishes.length} {catDishes.length === 1 ? 'plato' : 'platos'}</span>
-                </div>
-                <div className="flex flex-col gap-4">
-                  {catDishes.map((dish) => (
-                    <article key={dish.id} className="flex flex-col gap-2.5">
-                      <div className="flex gap-4">
-                        {dish.image_url && (
-                          <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-white/[0.06] sm:size-20">
-                            <Image
-                              src={dish.image_url}
-                              alt={dish.name}
-                              fill
-                              sizes="80px"
-                              className="object-cover"
-                            />
-                          </div>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-3">
-                            <h5 className="font-heading text-sm font-bold text-brand-light sm:text-base">
-                              {dish.name}
-                            </h5>
-                            <DualPrice
-                              amount={dish.price}
-                              rate={rate}
-                              align="end"
-                              className="shrink-0 text-xs font-bold text-brand-primary sm:text-sm"
-                            />
-                          </div>
-                          {dish.description && (
-                            <p className="mt-1 text-xs leading-relaxed text-brand-light/55 sm:text-sm">
-                              {dish.description}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      {dish.ingredients.length > 0 && (
-                        <div className="flex flex-wrap gap-1 sm:pl-20">
-                          {dish.ingredients.map((ing) => (
-                            <span
-                              key={ing}
-                              className="flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-brand-light/50 ring-1 ring-white/[0.06]"
-                            >
-                              <Check className="size-2.5 shrink-0 text-brand-primary/60" aria-hidden />
-                              {ing}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </article>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ))}
+          {mainGroups.map((group, idx) =>
+            renderCategoryGroup(group.category, group.dishes, group.category.id, idx > 0),
+          )}
 
           {/* Contornos disponibles */}
           {dailySides.length > 0 && (
@@ -473,6 +481,10 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
                 })()}
               </div>
             </>
+          )}
+
+          {bottomGroups.map((group, idx) =>
+            renderCategoryGroup(group.category, group.dishes, group.category.id, idx > 0 || dailySides.length > 0),
           )}
 
           {/* Footer */}

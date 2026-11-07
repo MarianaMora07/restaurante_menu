@@ -2,9 +2,54 @@
 
 import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
-import { Flame, UtensilsCrossed } from 'lucide-react';
+import {
+  Beef,
+  CakeSlice,
+  Coffee,
+  Croissant,
+  Fish,
+  Flame,
+  GlassWater,
+  IceCreamCone,
+  Pizza,
+  Salad,
+  Sandwich,
+  Soup,
+  UtensilsCrossed,
+  Wine,
+  type LucideIcon,
+} from 'lucide-react';
 import type { Category } from '@/types/database';
 import { cn } from '@/lib/utils';
+
+const CATEGORY_ICONS: [string, LucideIcon][] = [
+  ['bebida', GlassWater],
+  ['postre', CakeSlice],
+  ['helado', IceCreamCone],
+  ['contorno', Salad],
+  ['ensalada', Salad],
+  ['entrada', Soup],
+  ['sopa', Soup],
+  ['carne', Beef],
+  ['parrilla', Beef],
+  ['pesc', Fish],
+  ['marisco', Fish],
+  ['hamburg', Sandwich],
+  ['burger', Sandwich],
+  ['sandwich', Sandwich],
+  ['pizza', Pizza],
+  ['desayuno', Croissant],
+  ['cafe', Coffee],
+  ['café', Coffee],
+  ['vino', Wine],
+  ['coctel', Wine],
+  ['cóctel', Wine],
+];
+
+function iconFor(name: string): LucideIcon {
+  const key = name.toLowerCase();
+  return CATEGORY_ICONS.find(([match]) => key.includes(match))?.[1] ?? UtensilsCrossed;
+}
 
 interface CategoryTabsProps {
   categories: Category[];
@@ -22,35 +67,33 @@ export function CategoryTabs({ categories, activeCategory, onSelect }: CategoryT
   }, [activeCategory]);
 
   return (
-    <nav
-      aria-label="Categorías del menú"
-      className="border-b border-white/5"
-    >
+    <nav aria-label="Categorías del menú">
       <div
         ref={trackRef}
         role="tablist"
-        className="mx-auto flex max-w-5xl gap-2 overflow-x-auto px-4 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="mx-auto flex max-w-5xl gap-1.5 overflow-x-auto px-4 pt-1 pb-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-2 sm:px-6"
       >
         <TabButton
+          label="Menú del Día"
           active={activeCategory === 'daily'}
           featured
+          icon={Flame}
           onClick={() => onSelect('daily')}
-        >
-          <Flame className="size-4 shrink-0" aria-hidden />
-          Menú del Día
-        </TabButton>
-        <TabButton active={activeCategory === 'all'} onClick={() => onSelect('all')}>
-          <UtensilsCrossed className="size-4 shrink-0" aria-hidden />
-          Todo
-        </TabButton>
+        />
+        <TabButton
+          label="Todo"
+          active={activeCategory === 'all'}
+          icon={UtensilsCrossed}
+          onClick={() => onSelect('all')}
+        />
         {categories.map((category) => (
           <TabButton
             key={category.id}
+            label={category.name}
             active={activeCategory === category.slug}
+            icon={iconFor(category.name)}
             onClick={() => onSelect(category.slug)}
-          >
-            {category.name}
-          </TabButton>
+          />
         ))}
       </div>
     </nav>
@@ -58,13 +101,14 @@ export function CategoryTabs({ categories, activeCategory, onSelect }: CategoryT
 }
 
 interface TabButtonProps {
+  label: string;
   active: boolean;
   featured?: boolean;
+  icon: LucideIcon;
   onClick: () => void;
-  children: React.ReactNode;
 }
 
-function TabButton({ active, featured = false, onClick, children }: TabButtonProps) {
+function TabButton({ label, active, featured = false, icon: Icon, onClick }: TabButtonProps) {
   return (
     <button
       type="button"
@@ -72,23 +116,28 @@ function TabButton({ active, featured = false, onClick, children }: TabButtonPro
       aria-selected={active}
       onClick={onClick}
       className={cn(
-        'relative flex shrink-0 items-center rounded-full px-4 py-2 font-heading text-sm whitespace-nowrap transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary',
-        active ? 'font-bold text-brand-darker' : 'font-medium text-brand-light/60 hover:bg-white/[0.06] hover:text-brand-light'
+        'relative flex h-10 shrink-0 items-center gap-2 overflow-hidden rounded-lg px-3 font-heading text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary',
+        active ? 'text-brand-primary' : 'text-brand-light/55 hover:text-brand-light/85'
       )}
     >
       {active && (
         <motion.span
-          layoutId={featured ? 'category-pill-featured' : 'category-pill'}
-          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-          className={cn(
-            'absolute inset-0 rounded-full',
-            featured
-              ? 'bg-gradient-to-r from-brand-accent to-brand-primary shadow-glow-accent'
-              : 'bg-brand-primary'
-          )}
+          layoutId="category-highlight"
+          transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+          className="absolute inset-0 rounded-lg bg-brand-primary/10 ring-1 ring-brand-primary/30"
         />
       )}
-      <span className="relative z-[1] flex items-center gap-1.5">{children}</span>
+      <Icon
+        className={cn(
+          'relative z-10 size-4 shrink-0',
+          featured && 'text-brand-accent',
+          active && 'text-brand-primary'
+        )}
+        aria-hidden
+      />
+      <span className="relative z-10 whitespace-nowrap">
+        {label}
+      </span>
     </button>
   );
 }

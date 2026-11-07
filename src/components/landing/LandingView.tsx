@@ -1,6 +1,7 @@
 'use client';
 
-import type { RestaurantSchedule } from '@/types/database';
+import Image from 'next/image';
+import type { Dish, RestaurantSchedule } from '@/types/database';
 import { Footer } from './Footer';
 import { HeroSection } from './HeroSection';
 import { Navbar } from './Navbar';
@@ -8,6 +9,8 @@ import { Navbar } from './Navbar';
 interface LandingViewProps {
   onOpenMenu: () => void;
   schedule: RestaurantSchedule | null;
+  featuredDish: Dish | null;
+  isOpen: boolean | null;
 }
 
 /* PRNG determinista (mulberry32) para partículas idénticas en SSR y
@@ -58,32 +61,34 @@ function EmberParticles() {
   );
 }
 
-/* Portada de una sola pantalla, estilo cinematográfico: el video cubre
-   todo el viewport con vignette, partículas de brasa y el contenido
-   del hero con marco dorado tipo escena de película. */
-export function LandingView({ onOpenMenu, schedule }: LandingViewProps) {
+/* La foto del plato destacado hace de fondo principal; el video queda como respaldo. */
+export function LandingView({ onOpenMenu, schedule, featuredDish, isOpen }: LandingViewProps) {
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-brand-darker">
-      {/* Fondo de video compartido por hero y footer */}
-      <div aria-hidden className="absolute inset-0 z-0">
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="h-full w-full object-cover"
-        >
-          <source src="/videos/video_login.mp4" type="video/mp4" />
-        </video>
-        {/* Vignette cinematográfico: oscurece bordes para que el centro resalte */}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgba(38,1,1,0.65)_72%,rgba(38,1,1,0.95)_100%)]" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#260101] via-[#260101]/60 to-[#260101]/65" />
+      <div aria-hidden className="absolute inset-0 z-0 overflow-hidden">
+        {featuredDish?.image_url ? (
+          <Image
+            src={featuredDish.image_url}
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover"
+          />
+        ) : (
+          <video autoPlay loop muted playsInline className="h-full w-full object-cover">
+            <source src="/videos/video_login.mp4" type="video/mp4" />
+          </video>
+        )}
+        <div className="absolute inset-0 bg-brand-darker/25" />
+        <div className="absolute inset-0 bg-gradient-to-t from-brand-darker/90 via-brand-darker/55 to-brand-darker/35 sm:bg-gradient-to-r sm:from-brand-darker/90 sm:via-brand-darker/60 sm:to-brand-darker/10" />
+        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-brand-darker/65 to-transparent" />
       </div>
 
       <EmberParticles />
 
       <Navbar onOpenMenu={onOpenMenu} />
-      <HeroSection onOpenMenu={onOpenMenu} />
+      <HeroSection onOpenMenu={onOpenMenu} featuredDish={featuredDish} isOpen={isOpen} />
       <Footer schedule={schedule} />
     </div>
   );

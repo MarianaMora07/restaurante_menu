@@ -33,6 +33,7 @@ export interface DeliveryZone {
   id: string;
   name: string;
   cost: number;
+  is_active?: boolean;
 }
 
 export interface OrderItem {
@@ -64,6 +65,7 @@ export interface Order {
 }
 
 export type AdminSection =
+  | 'dashboard'
   | 'menu'
   | 'rate'
   | 'promos'

@@ -1,7 +1,8 @@
 'use client';
 
 import Image from 'next/image';
-import { Check, Plus, UtensilsCrossed, X } from 'lucide-react';
+import { motion } from 'motion/react';
+import { Plus, UtensilsCrossed, X } from 'lucide-react';
 import type { Dish, UsdRateInfo } from '@/types/database';
 import { ModalShell } from '@/components/ui/ModalShell';
 import { DualPrice } from '@/components/ui/DualPrice';
@@ -75,15 +76,22 @@ export function DishModal({ dish, rate = null, onClose, onRequestAdd }: DishModa
             <h3 className="mb-2.5 font-heading text-xs font-semibold tracking-[0.18em] text-brand-light/40 uppercase">
               Ingredientes
             </h3>
-            <ul className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
-              {dish.ingredients.map((ingredient) => (
-                <li
+            <ul className="flex flex-wrap gap-2">
+              {dish.ingredients.map((ingredient, index) => (
+                <motion.li
                   key={ingredient}
-                  className="flex items-center gap-2 text-sm text-brand-light/75"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    delay: Math.min(index, 8) * 0.04,
+                    duration: 0.28,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className="flex items-center gap-2 rounded-2xl bg-white/[0.04] px-3 py-2 font-heading text-[13px] text-brand-light/80 ring-1 ring-white/[0.08]"
                 >
-                  <Check className="size-4 shrink-0 text-brand-primary" aria-hidden />
+                  <span className="size-1.5 shrink-0 rounded-full bg-brand-primary" aria-hidden />
                   {ingredient}
-                </li>
+                </motion.li>
               ))}
             </ul>
           </section>
@@ -98,14 +106,14 @@ export function DishModal({ dish, rate = null, onClose, onRequestAdd }: DishModa
             type="button"
             onClick={handleAdd}
             disabled={!dish.is_available}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-accent to-brand-primary font-heading font-bold text-brand-darker shadow-elevated transition-all hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-brand-accent to-brand-primary font-heading font-bold text-brand-darker shadow-elevated transition-all hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
           >
             <Plus className="size-5" aria-hidden />
             Agregar al pedido
           </button>
           <WhatsAppButton
             dishName={dish.name}
-            className="rounded-xl bg-white/[0.07] text-[#4ADE80] shadow-elevated ring-1 ring-[#25D366]/40 hover:bg-white/[0.12] hover:text-[#86EFAC]"
+            className="rounded-full bg-white/[0.07] text-[#4ADE80] shadow-elevated ring-1 ring-[#25D366]/40 hover:bg-white/[0.12] hover:text-[#86EFAC]"
           />
         </div>
       </div>

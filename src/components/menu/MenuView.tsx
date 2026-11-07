@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, CheckCircle2, ShoppingBag, UtensilsCrossed } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Search, ShoppingBag, UtensilsCrossed, X } from 'lucide-react';
 import type { Category, DeliveryZone, Dish, Promo, RestaurantSchedule, UsdRateInfo } from '@/types/database';
 import { siteConfig } from '@/config/site';
 import { formatPrice } from '@/lib/utils';
@@ -15,6 +15,7 @@ import { PromoCarousel } from './PromoCarousel';
 import { PromoModal } from './PromoModal';
 import { CartSheet } from './CartSheet';
 import { CartProvider, useCart } from './CartContext';
+import { createClient } from '@/lib/supabase/client';
 
 interface MenuViewProps {
   categories: Category[];
@@ -52,6 +53,8 @@ function MenuViewContent({
   const [activeCategory, setActiveCategory] = useState<string>(() =>
     dishes.some((dish) => dish.is_daily_menu) ? 'daily' : 'all'
   );
+  const [liveDishes, setLiveDishes] = useState(dishes);
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedDish, setSelectedDish] = useState<Dish | null>(null);
   const [selectedPromo, setSelectedPromo] = useState<Promo | null>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -60,7 +63,7 @@ function MenuViewContent({
   const [justAdded, setJustAdded] = useState(false);
 
   useEffect(() => {
-    if (lastAddEvent === 0) return;
+    if (!lastAddEvent) return;
     // setTimeout(0) mantiene el setState fuera del cuerpo síncrono del effect.
     const show = setTimeout(() => setJustAdded(true), 0);
     const hide = setTimeout(() => setJustAdded(false), 1600);
@@ -70,14 +73,39 @@ function MenuViewContent({
     };
   }, [lastAddEvent]);
 
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel('public-menu-dishes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'dishes' }, (payload) => {
+        if (payload.eventType === 'DELETE') {
+          const deletedId = (payload.old as { id: string }).id;
+          setLiveDishes((current) => current.filter((dish) => dish.id !== deletedId));
+          return;
+        }
+
+        const updatedDish = payload.new as Dish;
+        setLiveDishes((current) =>
+          [...current.filter((dish) => dish.id !== updatedDish.id), updatedDish].sort((a, b) =>
+            a.name.localeCompare(b.name, 'es')
+          )
+        );
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
   const availableSides = useMemo(
-    () => dishes.filter((d) => d.is_side_dish && d.is_available),
-    [dishes]
+    () => liveDishes.filter((d) => d.is_side_dish && d.is_available),
+    [liveDishes]
   );
 
   const dailySides = useMemo(
-    () => dishes.filter((d) => d.is_side_dish && d.is_daily_menu && d.is_available),
-    [dishes]
+    () => liveDishes.filter((d) => d.is_side_dish && d.is_daily_menu && d.is_available),
+    [liveDishes]
   );
 
   const EXCLUDED_SIDE_CATEGORIES = ['bebidas', 'postres'];
@@ -90,7 +118,7 @@ function MenuViewContent({
 
   const groups = useMemo<DishGroup[]>(() => {
     if (activeCategory === 'daily') {
-      const mainDishes = dishes.filter((d) => d.is_daily_menu && !d.is_side_dish);
+      const mainDishes = liveDishes.filter((d) => d.is_daily_menu && !d.is_side_dish);
       const sideDishes = dailySides;
       const result: DishGroup[] = [];
 
@@ -131,7 +159,7 @@ function MenuViewContent({
             {
               id: category.id,
               name: category.name,
-              dishes: dishes.filter(
+              dishes: liveDishes.filter(
                 (dish) => dish.category_id === category.id && !dish.is_side_dish
               ),
             },
@@ -142,12 +170,34 @@ function MenuViewContent({
       .map((category) => ({
         id: category.id,
         name: category.name,
-        dishes: dishes.filter(
+        dishes: liveDishes.filter(
           (dish) => dish.category_id === category.id && !dish.is_side_dish
         ),
       }))
       .filter((group) => group.dishes.length > 0);
-  }, [activeCategory, categories, dishes, dailySides]);
+  }, [activeCategory, categories, liveDishes, dailySides]);
+
+  const filteredGroups = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase('es');
+    if (!query) return groups;
+
+    return groups
+      .map((group) => {
+        const categoryMatches = group.name.toLocaleLowerCase('es').includes(query);
+        const matchingDishes = categoryMatches
+          ? group.dishes
+          : group.dishes.filter((dish) => {
+              const searchableText = [dish.name, dish.description ?? '', ...dish.ingredients]
+                .join(' ')
+                .toLocaleLowerCase('es');
+              return searchableText.includes(query);
+            });
+        return { ...group, dishes: matchingDishes };
+      })
+      .filter((group) => group.dishes.length > 0);
+  }, [groups, searchQuery]);
+
+  const searchResultCount = filteredGroups.reduce((count, group) => count + group.dishes.length, 0);
 
   const visiblePromos = useMemo(
     () => promos.filter((p) => p.is_active).slice(0, 8),
@@ -156,26 +206,26 @@ function MenuViewContent({
 
   return (
     <div className="flex min-h-dvh flex-col bg-brand-darker">
-      {/* Encabezado unificado: botón de retorno + tabs siempre visibles */}
-      <header className="sticky top-0 z-40 bg-brand-darker/92 shadow-elevated backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 pt-2.5 sm:px-6 sm:pt-3">
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-brand-darker/95 shadow-elevated backdrop-blur-xl">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
           {onBack ? (
             <button
               type="button"
               onClick={onBack}
-              className="flex items-center gap-1.5 rounded-full py-1.5 pr-3 pl-2.5 font-heading text-[13px] font-semibold text-brand-light ring-1 ring-white/15 transition-all hover:bg-white/[0.07] hover:text-brand-primary hover:ring-brand-primary/40 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary sm:gap-2 sm:py-2 sm:pr-4 sm:pl-3 sm:text-sm"
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 font-heading text-xs font-semibold text-brand-light/75 ring-1 ring-white/10 transition-colors hover:bg-white/[0.06] hover:text-brand-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary sm:gap-2 sm:px-3 sm:text-sm"
             >
-              <ArrowLeft className="size-3.5 sm:size-4" aria-hidden />
-              Volver al Inicio
+              <ArrowLeft className="size-4" aria-hidden />
+              <span className="sm:hidden">Inicio</span>
+              <span className="hidden sm:inline">Volver al inicio</span>
             </button>
           ) : (
             <span />
           )}
-          <span className="hidden max-w-[38vw] truncate font-display text-sm font-bold tracking-tight text-brand-light/80 min-[380px]:block sm:text-base">
-            {siteConfig.name}
+          <span className="min-w-0 truncate text-right font-display text-sm font-bold text-brand-light/85 sm:text-base">
+            <span className="sm:hidden">{siteConfig.name.split(/\s+/)[0]}</span>
+            <span className="hidden sm:inline">{siteConfig.name}</span>
           </span>
         </div>
-        <div aria-hidden className="h-1 sm:h-1.5" />
         <CategoryTabs
           categories={categories}
           activeCategory={activeCategory}
@@ -183,7 +233,7 @@ function MenuViewContent({
         />
         <div
           aria-hidden
-          className="h-px w-full bg-gradient-to-r from-transparent via-brand-primary/35 to-transparent"
+          className="mx-auto h-px max-w-5xl bg-gradient-to-r from-transparent via-brand-primary/30 to-transparent"
         />
       </header>
 
@@ -191,7 +241,38 @@ function MenuViewContent({
         id="menu"
         className="mx-auto w-full max-w-5xl scroll-mt-28 flex-1 px-4 pt-6 pb-24 sm:px-6 sm:pt-8"
       >
-        {visiblePromos.length > 0 && (
+        <div className="mb-7 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <label className="sr-only" htmlFor="public-menu-search">Buscar platos</label>
+          <div className="relative w-full sm:max-w-md">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-brand-light/35" aria-hidden />
+            <input
+              id="public-menu-search"
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Buscar platos o ingredientes"
+              autoComplete="off"
+              className="h-11 w-full rounded-xl border border-white/10 bg-brand-dark/75 pr-10 pl-10 text-sm text-brand-light placeholder:text-brand-light/35 transition-colors focus:border-brand-primary/60 focus:outline-none focus:ring-2 focus:ring-brand-primary/15 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Limpiar búsqueda"
+                className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-brand-light/40 transition-colors hover:bg-white/[0.08] hover:text-brand-light focus-visible:outline-2 focus-visible:outline-brand-primary"
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            )}
+          </div>
+          {searchQuery.trim() && (
+            <p aria-live="polite" className="text-xs text-brand-light/40 sm:text-right">
+              {searchResultCount} {searchResultCount === 1 ? 'resultado' : 'resultados'}
+            </p>
+          )}
+        </div>
+
+        {visiblePromos.length > 0 && !searchQuery.trim() && (
           <section aria-label="Promociones vigentes" className="mb-10 flex flex-col gap-4">
             <div className="flex items-center gap-3">
               <h2 className="font-display text-lg font-bold text-brand-light sm:text-xl">Promociones</h2>
@@ -204,9 +285,9 @@ function MenuViewContent({
           </section>
         )}
 
-        {groups.length > 0 ? (
+        {filteredGroups.length > 0 ? (
           <div className="flex flex-col gap-12">
-            {groups.map((group) => (
+            {filteredGroups.map((group) => (
               <motion.section
                 key={`${activeCategory}-${group.id}`}
                 aria-label={group.name}
@@ -228,7 +309,7 @@ function MenuViewContent({
                     {group.dishes.length === 1 ? 'plato' : 'platos'}
                   </span>
                 </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+                <div className="-mx-4 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-4 pt-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pt-0 sm:pb-0 lg:grid-cols-3">
                   {group.dishes.map((dish) => (
                     <DishCard
                       key={dish.id}
@@ -252,13 +333,24 @@ function MenuViewContent({
               <UtensilsCrossed className="size-7 text-brand-light/25" aria-hidden />
             </span>
             <p className="text-sm font-medium text-brand-light/50">
-              No hay platos disponibles en esta categoría.
+              {searchQuery.trim()
+                ? `No encontramos platos que coincidan con “${searchQuery.trim()}”.`
+                : 'No hay platos disponibles en esta categoría.'}
             </p>
+            {searchQuery.trim() && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="rounded-lg px-3 py-2 text-xs font-semibold text-brand-primary ring-1 ring-brand-primary/25 transition-colors hover:bg-brand-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+              >
+                Limpiar búsqueda
+              </button>
+            )}
           </div>
         )}
       </main>
 
-      <MenuFooter schedule={schedule} />
+      <MenuFooter schedule={schedule} onBack={onBack} />
 
       {count > 0 && !isCartOpen && (
         <div className="fixed right-4 bottom-5 z-40 flex flex-col items-end gap-3">
@@ -266,16 +358,22 @@ function MenuViewContent({
           <AnimatePresence>
             {justAdded && (
               <motion.div
+                key={lastAddEvent?.id}
                 initial={{ opacity: 0, y: 16, scale: 0.85 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 10, scale: 0.9 }}
                 transition={{ type: 'spring', stiffness: 480, damping: 28 }}
-                className="pointer-events-none flex items-center gap-2 rounded-full bg-brand-dark/95 py-2 pr-4 pl-3 font-heading text-xs font-bold text-brand-light ring-1 ring-brand-primary/40 shadow-elevated backdrop-blur-md"
+                aria-live="polite"
+                aria-atomic="true"
+                className="pointer-events-none flex max-w-[min(20rem,calc(100vw-2rem))] items-center gap-2.5 rounded-2xl bg-brand-dark/95 py-2.5 pr-4 pl-3 font-heading text-xs font-bold text-brand-light ring-1 ring-brand-primary/40 shadow-elevated backdrop-blur-md"
               >
-                <span className="flex size-5 items-center justify-center rounded-full bg-brand-primary/20">
-                  <CheckCircle2 className="size-3 text-brand-primary" aria-hidden />
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-primary/15 ring-1 ring-brand-primary/30">
+                  <CheckCircle2 className="size-4 text-brand-primary" aria-hidden />
                 </span>
-                Agregado al carrito
+                <span className="min-w-0">
+                  <span className="block truncate text-brand-light">{lastAddEvent?.name}</span>
+                  <span className="mt-0.5 block text-[10px] font-semibold text-brand-primary/80">Agregado al pedido</span>
+                </span>
               </motion.div>
             )}
           </AnimatePresence>
@@ -340,7 +438,7 @@ function MenuViewContent({
       )}
 
       <DishModal
-        dish={selectedDish}
+        dish={selectedDish ? liveDishes.find((dish) => dish.id === selectedDish.id) ?? null : null}
         rate={rate}
         onClose={() => setSelectedDish(null)}
         onRequestAdd={(d) => {
@@ -354,17 +452,25 @@ function MenuViewContent({
         }}
       />
       <PromoModal promo={selectedPromo} onClose={() => setSelectedPromo(null)} />
-      {isCartOpen && <CartSheet rate={rate} deliveryZones={deliveryZones} onClose={() => setIsCartOpen(false)} />}
-      {sideDishTarget && (
+      {isCartOpen && (
+        <CartSheet
+          rate={rate}
+          deliveryZones={deliveryZones.filter((zone) => zone.is_active !== false)}
+          onClose={() => setIsCartOpen(false)}
+        />
+      )}
+      {sideDishTarget && liveDishes.find((dish) => dish.id === sideDishTarget.id)?.is_available && (
         <SideDishModal
-          dish={sideDishTarget}
+          dish={liveDishes.find((dish) => dish.id === sideDishTarget.id)!}
           availableSides={availableSides}
           onConfirm={(sides) => {
-            addDishWithSides(sideDishTarget, sides);
+            const currentDish = liveDishes.find((dish) => dish.id === sideDishTarget.id);
+            if (currentDish?.is_available) addDishWithSides(currentDish, sides);
             setSideDishTarget(null);
           }}
           onSkip={() => {
-            addDishWithSides(sideDishTarget, []);
+            const currentDish = liveDishes.find((dish) => dish.id === sideDishTarget.id);
+            if (currentDish?.is_available) addDishWithSides(currentDish, []);
             setSideDishTarget(null);
           }}
         />

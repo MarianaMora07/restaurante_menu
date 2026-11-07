@@ -136,7 +136,13 @@ export async function getDeliveryZones(): Promise<QueryResult<DeliveryZone[]>> {
     if (error || !data) return { data: DEFAULT_DELIVERY_ZONES, error: error?.message ?? null };
     try {
       const parsed = JSON.parse(data.value) as DeliveryZone[];
-      return { data: parsed.length > 0 ? parsed : DEFAULT_DELIVERY_ZONES, error: null };
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        return { data: DEFAULT_DELIVERY_ZONES, error: null };
+      }
+      return {
+        data: parsed.map((zone) => ({ ...zone, is_active: zone.is_active !== false })),
+        error: null,
+      };
     } catch {
       return { data: DEFAULT_DELIVERY_ZONES, error: null };
     }

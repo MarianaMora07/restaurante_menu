@@ -101,6 +101,7 @@ export const DeliveryZonesSchema = z
       id: z.string().min(1).max(64),
       name: z.string().trim().min(1).max(80),
       cost: z.number().finite().min(0).max(50),
+      is_active: z.boolean().default(true),
     })
   )
   .min(1)

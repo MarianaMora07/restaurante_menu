@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Bike, Building2, ClipboardList, Download, FileText, MapPin } from 'lucide-react';
+import { Bike, Building2, ClipboardList, FileText, MapPin, Search, X } from 'lucide-react';
 import type { Order } from '@/types/database';
 import { cn, formatBolivares, formatPrice } from '@/lib/utils';
 
@@ -10,6 +10,7 @@ interface HistorySectionProps {
 }
 
 type FilterPeriod = 'today' | 'yesterday' | 'week' | 'month' | 'all' | 'custom';
+type FulfillmentFilter = 'all' | 'tienda' | 'delivery';
 
 const PERIODS: { value: FilterPeriod; label: string }[] = [
   { value: 'today', label: 'Hoy' },
@@ -105,6 +106,8 @@ export function HistorySection({ orders }: HistorySectionProps) {
   const [period, setPeriod] = useState<FilterPeriod>('today');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
+  const [search, setSearch] = useState('');
+  const [fulfillment, setFulfillment] = useState<FulfillmentFilter>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
@@ -114,13 +117,32 @@ export function HistorySection({ orders }: HistorySectionProps) {
   );
 
   const filtered = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase('es');
     return orders
       .filter((o) => {
         const d = new Date(o.created_at);
-        return d >= from && d <= to;
+        if (d < from || d > to) return false;
+        if (fulfillment !== 'all' && o.pickup_type !== fulfillment) return false;
+        if (!query) return true;
+
+        const orderNumber = o.order_number == null
+          ? ''
+          : `${o.order_number} ${String(o.order_number).padStart(4, '0')}`;
+        const searchableText = [
+          orderNumber,
+          o.customer_name ?? '',
+          o.delivery_zone ?? '',
+          o.delivery_reference ?? '',
+          ...o.items.flatMap((item) => [
+            item.name,
+            item.note ?? '',
+            ...(item.sideDishes ?? []).map((side) => side.name),
+          ]),
+        ].join(' ').toLocaleLowerCase('es');
+        return searchableText.includes(query);
       })
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  }, [orders, from, to]);
+  }, [orders, from, to, search, fulfillment]);
 
   const stats = useMemo(() => {
     let totalUsd = 0;
@@ -257,8 +279,55 @@ export function HistorySection({ orders }: HistorySectionProps) {
         </div>
       )}
 
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-sm">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-brand-light/35" aria-hidden />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Buscar folio, cliente o plato"
+            aria-label="Buscar órdenes"
+            className="h-10 w-full rounded-lg border border-white/10 bg-brand-dark/70 pr-10 pl-9 text-xs text-brand-light placeholder:text-brand-light/35 focus:border-brand-primary/50 focus:outline-none focus:ring-2 focus:ring-brand-primary/10 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Limpiar búsqueda"
+              className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-brand-light/40 hover:bg-white/[0.07] hover:text-brand-light"
+            >
+              <X className="size-3.5" aria-hidden />
+            </button>
+          )}
+        </div>
+
+        <div className="flex w-fit items-center gap-1 rounded-lg border border-white/10 bg-brand-dark/60 p-1" aria-label="Filtrar por modalidad">
+          {([
+            { value: 'all', label: 'Todas' },
+            { value: 'tienda', label: 'Tienda' },
+            { value: 'delivery', label: 'Delivery' },
+          ] as const).map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={fulfillment === option.value}
+              onClick={() => setFulfillment(option.value)}
+              className={cn(
+                'rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors',
+                fulfillment === option.value
+                  ? 'bg-brand-primary/15 text-brand-primary'
+                  : 'text-brand-light/45 hover:text-brand-light'
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <p className="text-[11px] font-medium text-brand-light/35">
-        {formatPeriodLabel(from, to)}
+        {formatPeriodLabel(from, to)} · {filtered.length} {filtered.length === 1 ? 'orden' : 'órdenes'}
       </p>
 
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -372,14 +441,14 @@ export function HistorySection({ orders }: HistorySectionProps) {
                                     {item.quantity}x {item.name}
                                   </span>
                                   <span className="font-medium text-brand-light">
-                                    {formatPrice(item.price * item.quantity)}
+                                    {formatPrice((item.price + (item.sideDishes?.reduce((sum, side) => sum + side.price, 0) ?? 0)) * item.quantity)}
                                   </span>
                                 </div>
                                 {item.sideDishes && item.sideDishes.length > 0 && (
                                   <div className="flex flex-col gap-0.5 pl-4">
                                     {item.sideDishes.map((sd, si) => (
                                       <span key={si} className="text-xs text-brand-light/40">
-                                        + {sd.name} ({formatPrice(sd.price)})
+                                        + {sd.name} ({formatPrice(sd.price * item.quantity)})
                                       </span>
                                     ))}
                                   </div>

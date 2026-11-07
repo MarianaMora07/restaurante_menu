@@ -62,7 +62,7 @@ export async function saveOrder(payload: unknown): Promise<ActionResult> {
     const uniqueIds = [...new Set(allIds)];
 
     const [{ data: dishes, error: dishError }, zones, rateConfig] = await Promise.all([
-      supabaseAdmin.from('dishes').select('id, name, price').in('id', uniqueIds),
+      supabaseAdmin.from('dishes').select('id, name, price, is_available').in('id', uniqueIds),
       loadDeliveryZones(),
       getRateConfig(),
     ]);
@@ -75,12 +75,14 @@ export async function saveOrder(payload: unknown): Promise<ActionResult> {
     for (const item of input.items) {
       const dish = priceById.get(item.id);
       if (!dish) return { success: false, error: 'Un plato del pedido ya no está disponible.' };
+      if (!dish.is_available) return { success: false, error: `${dish.name} se agotó y no está disponible.` };
 
       const sides = [];
       let sidesUnit = 0;
       for (const side of item.sideDishes ?? []) {
         const sideDish = priceById.get(side.id);
         if (!sideDish) return { success: false, error: 'Un contorno del pedido ya no está disponible.' };
+        if (!sideDish.is_available) return { success: false, error: `${sideDish.name} se agotó y no está disponible.` };
         sidesUnit += sideDish.price;
         sides.push({ id: sideDish.id, name: sideDish.name, price: sideDish.price });
       }
@@ -100,7 +102,9 @@ export async function saveOrder(payload: unknown): Promise<ActionResult> {
     let deliveryCost = 0;
     if (input.pickup_type === 'delivery' && input.delivery_zone) {
       const zone = zones.find(
-        (z) => z.name.toLowerCase() === input.delivery_zone!.trim().toLowerCase()
+        (z) =>
+          z.is_active !== false &&
+          z.name.toLowerCase() === input.delivery_zone!.trim().toLowerCase()
       );
       if (!zone) return { success: false, error: 'Zona de delivery inválida.' };
       deliveryZone = zone.name;

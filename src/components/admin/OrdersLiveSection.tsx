@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bike, Building2, CheckCircle2, Clock, ChefHat, Loader2, MapPin, Package, RefreshCw, Send } from 'lucide-react';
+import { Bike, Building2, CheckCircle2, Clock, ChefHat, Loader2, MapPin, Package, Printer, RefreshCw, Send } from 'lucide-react';
 import type { Order, OrderStatus } from '@/types/database';
 import { createClient } from '@/lib/supabase/client';
 import { updateOrderStatus } from '@/app/actions/orders';
+import { siteConfig } from '@/config/site';
 import { cn, formatBolivares, formatPrice } from '@/lib/utils';
 
 interface OrdersLiveSectionProps {
@@ -48,9 +49,24 @@ export function OrdersLiveSection({ initialOrders }: OrdersLiveSectionProps) {
   const [orders, setOrders] = useState<Order[]>(initialOrders);
   const [filter, setFilter] = useState<OrderStatus | 'all'>('all');
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [printingOrderId, setPrintingOrderId] = useState<string | null>(null);
+  const [printAttempts, setPrintAttempts] = useState<Set<string>>(() => new Set());
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const prevIdsRef = useRef<Set<string>>(new Set(initialOrders.map((o) => o.id)));
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!printingOrderId) return;
+
+    const handleAfterPrint = () => setPrintingOrderId(null);
+    window.addEventListener('afterprint', handleAfterPrint);
+    const frame = window.requestAnimationFrame(() => window.print());
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
+  }, [printingOrderId]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -273,14 +289,14 @@ export function OrdersLiveSection({ initialOrders }: OrdersLiveSectionProps) {
                 </div>
 
                 {/* Acciones */}
-                <div className="border-t border-white/[0.04] px-4 py-2.5">
+                <div className="flex items-center gap-2 border-t border-white/[0.04] px-4 py-2.5">
                   {nextStatus ? (
                     <button
                       type="button"
                       disabled={processingId === order.id}
                       onClick={() => handleStatusChange(order.id, nextStatus)}
                       className={cn(
-                        'flex w-full items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-all',
+                        'flex min-w-0 flex-1 items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-all',
                         'bg-brand-accent/15 text-brand-primary ring-1 ring-brand-accent/30 hover:bg-brand-accent/25',
                         'disabled:opacity-50'
                       )}
@@ -302,7 +318,7 @@ export function OrdersLiveSection({ initialOrders }: OrdersLiveSectionProps) {
                       disabled={processingId === order.id}
                       onClick={() => handleStatusChange(order.id, 'dispatched')}
                       className={cn(
-                        'flex w-full items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-all',
+                        'flex min-w-0 flex-1 items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-all',
                         'bg-gray-500/15 text-gray-400 ring-1 ring-gray-500/30 hover:bg-gray-500/25',
                         'disabled:opacity-50'
                       )}
@@ -317,12 +333,111 @@ export function OrdersLiveSection({ initialOrders }: OrdersLiveSectionProps) {
                       )}
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrintAttempts((current) => new Set(current).add(order.id));
+                      setPrintingOrderId(order.id);
+                    }}
+                    aria-label={`${printAttempts.has(order.id) ? 'Volver a imprimir' : 'Imprimir comanda'}${order.order_number != null ? ` ${String(order.order_number).padStart(4, '0')}` : ''}`}
+                    title={printAttempts.has(order.id) ? 'Volver a abrir el diálogo de impresión' : 'Abrir el diálogo de impresión'}
+                    className="flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-xs font-semibold text-brand-light/65 ring-1 ring-white/10 transition-colors hover:bg-white/[0.06] hover:text-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+                  >
+                    <Printer className="size-4" aria-hidden />
+                    <span className="hidden sm:inline">{printAttempts.has(order.id) ? 'Reintentar' : 'Imprimir'}</span>
+                  </button>
                 </div>
               </div>
             );
           })}
         </div>
       )}
+
+      {printingOrderId && (() => {
+        const order = orders.find((candidate) => candidate.id === printingOrderId);
+        if (!order) return null;
+
+        return (
+          <article className="order-ticket-print" aria-label="Comanda para imprimir">
+            <header className="order-ticket-header">
+              <h1>{siteConfig.name}</h1>
+              <p>COMANDA</p>
+              {order.order_number != null && (
+                <strong>#{String(order.order_number).padStart(4, '0')}</strong>
+              )}
+            </header>
+
+            <div className="order-ticket-rule" />
+            <dl className="order-ticket-meta">
+              <div>
+                <dt>Fecha</dt>
+                <dd>{new Intl.DateTimeFormat('es-VE', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(order.created_at))}</dd>
+              </div>
+              <div>
+                <dt>Cliente</dt>
+                <dd>{order.customer_name?.trim() || 'Sin nombre'}</dd>
+              </div>
+              <div>
+                <dt>Entrega</dt>
+                <dd>{order.pickup_type === 'delivery' ? 'Delivery' : 'Retiro en tienda'}</dd>
+              </div>
+              {order.pickup_type === 'delivery' && order.delivery_zone && (
+                <div>
+                  <dt>Zona</dt>
+                  <dd>{order.delivery_zone}</dd>
+                </div>
+              )}
+              {order.pickup_type === 'delivery' && order.delivery_reference?.trim() && (
+                <div>
+                  <dt>Referencia</dt>
+                  <dd>{order.delivery_reference.trim()}</dd>
+                </div>
+              )}
+            </dl>
+
+            <div className="order-ticket-rule" />
+            <ul className="order-ticket-items">
+              {order.items.map((item, index) => {
+                const sidesTotal = item.sideDishes?.reduce((sum, side) => sum + side.price, 0) ?? 0;
+                const itemTotal = (item.price + sidesTotal) * item.quantity;
+
+                return (
+                  <li key={`${item.id ?? item.name}-${index}`}>
+                    <div className="order-ticket-row">
+                      <strong>{item.quantity} × {item.name}</strong>
+                      <strong>{formatPrice(itemTotal)}</strong>
+                    </div>
+                    {item.sideDishes?.map((side) => (
+                      <p key={side.id} className="order-ticket-detail">+ {side.name}</p>
+                    ))}
+                    {item.note?.trim() && (
+                      <p className="order-ticket-note">Nota: {item.note.trim()}</p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="order-ticket-rule" />
+            {order.delivery_cost != null && order.delivery_cost > 0 && (
+              <div className="order-ticket-row">
+                <span>Delivery</span>
+                <span>{formatPrice(order.delivery_cost)}</span>
+              </div>
+            )}
+            <div className="order-ticket-row">
+              <strong>TOTAL</strong>
+              <div className="order-ticket-amount">
+                <strong className="order-ticket-total">{formatPrice(order.total_usd)}</strong>
+                {order.total_bs != null && (
+                  <span className="order-ticket-conversion">{formatBolivares(order.total_bs)}</span>
+                )}
+              </div>
+            </div>
+            <footer className="order-ticket-footer">Comanda registrada en el sistema</footer>
+          </article>
+        );
+      })()}
     </div>
   );
 }
