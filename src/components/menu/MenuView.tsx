@@ -16,6 +16,7 @@ import { PromoModal } from './PromoModal';
 import { CartSheet } from './CartSheet';
 import { CartProvider, useCart } from './CartContext';
 import { createClient } from '@/lib/supabase/client';
+import { RestaurantLogo } from '@/components/ui/RestaurantLogo';
 
 interface MenuViewProps {
   categories: Category[];
@@ -221,10 +222,13 @@ function MenuViewContent({
           ) : (
             <span />
           )}
-          <span className="min-w-0 truncate text-right font-display text-sm font-bold text-brand-light/85 sm:text-base">
-            <span className="sm:hidden">{siteConfig.name.split(/\s+/)[0]}</span>
-            <span className="hidden sm:inline">{siteConfig.name}</span>
-          </span>
+          <div className="flex min-w-0 items-center gap-2">
+            <RestaurantLogo className="h-11 w-14" alt="" />
+            <span className="min-w-0 truncate text-right font-display text-sm font-bold text-brand-light/85 sm:text-base">
+              <span className="sm:hidden">{siteConfig.name.split(/\s+/)[0]}</span>
+              <span className="hidden sm:inline">{siteConfig.name}</span>
+            </span>
+          </div>
         </div>
         <CategoryTabs
           categories={categories}

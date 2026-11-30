@@ -7,6 +7,7 @@ import { Check, CalendarDays, Download, Image as ImageIcon, Loader2, Palette, Tr
 import type { DailyMenuPdfDish, DailyMenuPdfSection } from '@/lib/daily-menu-pdf';
 import type { Category, Dish, UsdRateInfo } from '@/types/database';
 import { DualPrice } from '@/components/ui/DualPrice';
+import { RestaurantLogo } from '@/components/ui/RestaurantLogo';
 import { siteConfig } from '@/config/site';
 import { uploadImage } from '@/app/actions/storage';
 import { saveMenuTemplate, deleteMenuTemplate } from '@/app/actions/settings';
@@ -185,6 +186,12 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
       );
 
       const templateDataUrl = menuTemplate ? await loadImageAsBase64(menuTemplate) : null;
+      const restaurantLogoDataUrl = templateDataUrl
+        ? null
+        : await loadImageAsBase64('/joswil-logo.png');
+      if (!templateDataUrl && !restaurantLogoDataUrl) {
+        throw new Error('No se pudo cargar el logotipo del restaurante.');
+      }
 
       function toPdfDish(dish: Dish, withImage: boolean): DailyMenuPdfDish {
         return {
@@ -237,6 +244,7 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
 
       const doc = buildDailyMenuPdf({
         restaurantName: siteConfig.name,
+        restaurantLogoDataUrl,
         dateLabel,
         rateNote,
         templateDataUrl,
@@ -412,6 +420,7 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
         <div ref={previewRef} className="overflow-hidden rounded-2xl bg-brand-darker ring-1 ring-brand-primary/20">
           {/* Header */}
           <div className="border-b border-brand-primary/15 bg-brand-dark/60 px-8 py-6 text-center">
+            <RestaurantLogo className="mx-auto mb-2 h-20 w-24" alt="" />
             <p className="font-display text-2xl font-bold tracking-tight text-brand-primary">
               {siteConfig.name}
             </p>

@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { updateOrderStatus } from '@/app/actions/orders';
 import { siteConfig } from '@/config/site';
 import { cn, formatBolivares, formatPrice } from '@/lib/utils';
+import { RestaurantLogo } from '@/components/ui/RestaurantLogo';
 
 interface OrdersLiveSectionProps {
   initialOrders: Order[];
@@ -360,6 +361,7 @@ export function OrdersLiveSection({ initialOrders }: OrdersLiveSectionProps) {
         return (
           <article className="order-ticket-print" aria-label="Comanda para imprimir">
             <header className="order-ticket-header">
+              <RestaurantLogo className="mx-auto mb-1 h-12 w-14" alt="" />
               <h1>{siteConfig.name}</h1>
               <p>COMANDA</p>
               {order.order_number != null && (

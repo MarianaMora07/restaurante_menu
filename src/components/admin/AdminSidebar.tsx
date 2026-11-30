@@ -5,6 +5,7 @@ import { Banknote, Bell, CalendarClock, CalendarDays, ChevronDown, ClipboardList
 import type { AdminSection } from '@/types/database';
 import { siteConfig } from '@/config/site';
 import { cn } from '@/lib/utils';
+import { RestaurantLogo } from '@/components/ui/RestaurantLogo';
 
 interface AdminSidebarProps {
   activeSection: AdminSection;
@@ -143,6 +144,7 @@ export function AdminSidebar({ activeSection, onNavigate, onLogout, isOpen, onCl
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-white/5 px-5 py-4">
+          <RestaurantLogo className="h-12 w-14" alt="" />
           <div className="min-w-0">
             <p className="truncate font-display text-sm font-bold tracking-tight text-brand-light">
               {siteConfig.name}

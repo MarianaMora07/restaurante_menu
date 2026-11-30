@@ -22,6 +22,7 @@ export interface DailyMenuPdfSection {
 
 export interface DailyMenuPdfInput {
   restaurantName: string;
+  restaurantLogoDataUrl: string | null;
   dateLabel: string;
   rateNote: string;
   templateDataUrl: string | null;
@@ -130,6 +131,17 @@ export function buildDailyMenuPdf(input: DailyMenuPdfInput): jsPDF {
       doc.setFontSize(size);
     }
     doc.text(input.restaurantName, pageW / 2, 12, { align: 'center' });
+
+    if (input.restaurantLogoDataUrl) {
+      doc.addImage(
+        input.restaurantLogoDataUrl,
+        imageFormat(input.restaurantLogoDataUrl),
+        marginX,
+        3.5,
+        25,
+        20,
+      );
+    }
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);

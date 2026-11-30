@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import { Clock, Lock, MapPin, MessageCircle, UtensilsCrossed } from 'lucide-react';
+import { Clock, Lock, MapPin, MessageCircle } from 'lucide-react';
 import { siteConfig } from '@/config/site';
 import type { RestaurantSchedule } from '@/types/database';
 import { formatTime12, getScheduleSlots } from '@/lib/schedule';
 import { buildWhatsAppUrl } from '@/lib/utils';
+import { RestaurantLogo } from '@/components/ui/RestaurantLogo';
 
 interface FooterProps {
   schedule: RestaurantSchedule | null;
@@ -36,9 +37,7 @@ export function Footer({ schedule }: FooterProps) {
       <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-3 px-4 py-3 text-center sm:grid-cols-[auto_1fr_auto] sm:gap-6 sm:px-6 sm:py-3.5">
         {/* Marca */}
         <div className="flex items-center justify-center gap-2">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-primary/10 ring-1 ring-brand-primary/25">
-            <UtensilsCrossed className="size-3.5 text-brand-primary" aria-hidden />
-          </span>
+          <RestaurantLogo className="h-10 w-12" alt="" />
           <div className="flex flex-col items-start text-left">
             <p className="font-display text-sm leading-tight font-bold text-brand-light sm:text-base">
               {siteConfig.name}

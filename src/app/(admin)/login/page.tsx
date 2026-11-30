@@ -3,8 +3,9 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Loader2, Lock, Mail, UtensilsCrossed } from 'lucide-react';
+import { ArrowLeft, Loader2, Lock, Mail } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { RestaurantLogo } from '@/components/ui/RestaurantLogo';
 
 const inputClasses =
   'h-12 w-full rounded-xl border border-white/20 bg-white/[0.09] pl-11 pr-4 text-sm text-brand-light placeholder:text-brand-light/50 transition-colors focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/40';
@@ -69,9 +70,7 @@ export default function LoginPage() {
 
       <main className="relative z-20 w-full max-w-sm">
         <div className="flex flex-col items-center gap-3 pb-8 text-center">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-primary to-brand-accent text-brand-darker shadow-glow-accent">
-            <UtensilsCrossed className="size-7" aria-hidden />
-          </div>
+          <RestaurantLogo className="h-32 w-36" priority />
           <h1 className="font-display text-2xl font-bold tracking-tight text-brand-light">
             Panel de Administración
           </h1>

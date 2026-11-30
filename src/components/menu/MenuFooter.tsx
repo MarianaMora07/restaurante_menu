@@ -1,10 +1,11 @@
 'use client';
 
-import { BookOpen, Clock3, House, MapPin, MessageCircle, UtensilsCrossed } from 'lucide-react';
+import { BookOpen, Clock3, House, MapPin, MessageCircle } from 'lucide-react';
 import { siteConfig } from '@/config/site';
 import type { RestaurantSchedule } from '@/types/database';
 import { getScheduleSlots } from '@/lib/schedule';
 import { buildWhatsAppUrl } from '@/lib/utils';
+import { RestaurantLogo } from '@/components/ui/RestaurantLogo';
 
 interface MenuFooterProps {
   schedule: RestaurantSchedule | null;
@@ -27,9 +28,7 @@ export function MenuFooter({ schedule, onBack }: MenuFooterProps) {
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <div className="flex flex-col gap-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:py-6">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-primary/12 text-brand-primary ring-1 ring-brand-primary/30">
-              <UtensilsCrossed className="size-4" aria-hidden />
-            </span>
+            <RestaurantLogo className="h-12 w-14" alt="" />
             <div className="min-w-0">
               <p className="truncate font-display text-sm font-bold sm:text-base">
                 {siteConfig.name}

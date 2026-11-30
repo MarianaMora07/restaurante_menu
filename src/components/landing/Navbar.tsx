@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Lock, UtensilsCrossed } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { siteConfig } from '@/config/site';
 import { cn } from '@/lib/utils';
+import { RestaurantLogo } from '@/components/ui/RestaurantLogo';
 
 interface NavbarProps {
   onOpenMenu: () => void;
@@ -36,9 +37,7 @@ export function Navbar({ onOpenMenu }: NavbarProps) {
           aria-label="Volver al inicio"
           className="flex shrink-0 items-center gap-2.5 rounded-xl px-1 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
         >
-          <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-primary to-brand-accent text-brand-darker shadow-glow-accent/40">
-            <UtensilsCrossed className="size-4.5" aria-hidden />
-          </span>
+          <RestaurantLogo className="h-12 w-14" alt="" priority />
           <span className="whitespace-nowrap font-display text-sm font-bold text-brand-light drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)] sm:text-lg">
             <span className="sm:hidden">{siteConfig.name.split(/\s+/)[0]}</span>
             <span className="hidden sm:inline">{siteConfig.name}</span>

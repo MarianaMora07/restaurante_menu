@@ -5,6 +5,7 @@ import type { RestaurantSchedule } from '@/types/database';
 import { siteConfig } from '@/config/site';
 import { DAY_LABELS, formatTime12, getNextOpening } from '@/lib/schedule';
 import { buildWhatsAppUrl } from '@/lib/utils';
+import { RestaurantLogo } from '@/components/ui/RestaurantLogo';
 
 interface RestaurantClosedViewProps {
   schedule: RestaurantSchedule | null;
@@ -26,6 +27,7 @@ export function RestaurantClosedView({ schedule }: RestaurantClosedViewProps) {
       </div>
 
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
+        <RestaurantLogo className="mb-5 h-32 w-36" alt="" priority />
         <span className="mb-5 inline-flex items-center gap-2 rounded-full bg-brand-primary/15 px-4 py-1.5 text-[11px] font-bold tracking-[0.18em] text-brand-primary uppercase ring-1 ring-brand-primary/40">
           <Clock className="size-3.5" aria-hidden />
           Cerrado ahora
