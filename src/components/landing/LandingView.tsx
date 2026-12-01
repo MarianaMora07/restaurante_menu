@@ -4,6 +4,7 @@ import Image from 'next/image';
 import type { Dish, RestaurantSchedule } from '@/types/database';
 import { Footer } from './Footer';
 import { HeroSection } from './HeroSection';
+import { LocationProvider } from './LocationModal';
 import { Navbar } from './Navbar';
 
 interface LandingViewProps {
@@ -44,7 +45,7 @@ function EmberParticles() {
       {EMBER_PARTICLES.map((p) => (
         <span
           key={p.id}
-          className="ember-particle absolute bottom-0 rounded-full bg-brand-primary/70"
+          className="ember-particle absolute bottom-0 rounded-full bg-brand-primary/35"
           style={
             {
               left: `${p.left}%`,
@@ -64,8 +65,9 @@ function EmberParticles() {
 /* La foto del plato destacado hace de fondo principal; el video queda como respaldo. */
 export function LandingView({ onOpenMenu, schedule, featuredDish, isOpen }: LandingViewProps) {
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-brand-darker">
-      <div aria-hidden className="absolute inset-0 z-0 overflow-hidden">
+    <LocationProvider schedule={schedule} isOpen={isOpen}>
+    <div className="relative flex min-h-dvh flex-col overflow-x-hidden bg-brand-darker">
+      <div aria-hidden className="absolute inset-0 z-0 overflow-hidden bg-brand-darker">
         {featuredDish?.image_url ? (
           <Image
             src={featuredDish.image_url}
@@ -73,23 +75,32 @@ export function LandingView({ onOpenMenu, schedule, featuredDish, isOpen }: Land
             fill
             priority
             sizes="100vw"
-            className="object-cover"
+            className="scale-105 object-cover object-center"
           />
         ) : (
-          <video autoPlay loop muted playsInline className="h-full w-full object-cover">
+          <video autoPlay loop muted playsInline className="h-full w-full scale-105 object-cover object-center">
             <source src="/videos/video_login.mp4" type="video/mp4" />
           </video>
         )}
-        <div className="absolute inset-0 bg-brand-darker/25" />
-        <div className="absolute inset-0 bg-gradient-to-t from-brand-darker/90 via-brand-darker/55 to-brand-darker/35 sm:bg-gradient-to-r sm:from-brand-darker/90 sm:via-brand-darker/60 sm:to-brand-darker/10" />
-        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-brand-darker/65 to-transparent" />
+        <div className="hero-overlay absolute inset-0" />
+        <div className="pointer-events-none absolute -bottom-16 -left-16 z-[1] opacity-[0.08] mix-blend-screen select-none sm:bottom-8 sm:left-6">
+          <Image
+            src="/joswil-logo.png"
+            alt=""
+            width={200}
+            height={200}
+            fetchPriority="low"
+            className="h-52 w-52 object-contain sm:h-64 sm:w-64"
+          />
+        </div>
       </div>
 
       <EmberParticles />
 
-      <Navbar onOpenMenu={onOpenMenu} />
+      <Navbar onOpenMenu={onOpenMenu} isOpen={isOpen} />
       <HeroSection onOpenMenu={onOpenMenu} featuredDish={featuredDish} isOpen={isOpen} />
       <Footer schedule={schedule} />
     </div>
+    </LocationProvider>
   );
 }

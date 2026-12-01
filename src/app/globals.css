@@ -105,6 +105,52 @@
     0 0 80px rgb(242 174 46 / 0.22);
 }
 
+/* Portada: velo direccional y superficies de vidrio sobre la foto */
+@layer components {
+  .hero-overlay {
+    background: linear-gradient(
+      180deg,
+      rgb(38 1 1 / 0.88) 0%,
+      rgb(38 1 1 / 0.75) 55%,
+      rgb(38 1 1 / 0.94) 100%
+    );
+  }
+
+  @media (min-width: 1024px) {
+    .hero-overlay {
+      background:
+        linear-gradient(
+          90deg,
+          rgb(38 1 1 / 0.94) 0%,
+          rgb(38 1 1 / 0.76) 48%,
+          rgb(38 1 1 / 0.32) 100%
+        ),
+        linear-gradient(
+          180deg,
+          rgb(38 1 1 / 0.65) 0%,
+          transparent 22%,
+          transparent 82%,
+          rgb(38 1 1 / 0.9) 100%
+        );
+    }
+  }
+
+  .glass-card {
+    background: rgb(64 1 1 / 0.74);
+    border: 1px solid rgb(242 174 46 / 0.28);
+    box-shadow: 0 24px 48px -12px rgb(0 0 0 / 0.65);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  .glass-pill {
+    background: rgb(38 1 1 / 0.65);
+    border: 1px solid rgb(255 255 255 / 0.12);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+}
+
 /* Partículas de brasa del hero cinematográfico */
 @keyframes ember-rise {
   0% {

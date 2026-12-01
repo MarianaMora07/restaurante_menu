@@ -2,64 +2,175 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Lock } from 'lucide-react';
+import { Lock, Menu, X } from 'lucide-react';
 import { siteConfig } from '@/config/site';
-import { cn } from '@/lib/utils';
+import { buildWhatsAppUrl, cn } from '@/lib/utils';
 import { RestaurantLogo } from '@/components/ui/RestaurantLogo';
+import { useOpenLocation } from './LocationModal';
 
 interface NavbarProps {
   onOpenMenu: () => void;
+  isOpen: boolean | null;
 }
 
-export function Navbar({ onOpenMenu }: NavbarProps) {
-  const [isScrolled, setIsScrolled] = useState(false);
+const brandParts = siteConfig.name.trim().split(/\s+/);
+const brandFirst = brandParts[0] ?? siteConfig.name;
+const brandRest = brandParts.slice(1).join(' ');
+
+export function Navbar({ onOpenMenu, isOpen }: NavbarProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const openLocationModal = useOpenLocation();
 
   useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
+
+  const openMenu = () => {
+    setMenuOpen(false);
+    onOpenMenu();
+  };
+
+  const openLocation = () => {
+    setMenuOpen(false);
+    openLocationModal();
+  };
+
+  const whatsappUrl = siteConfig.whatsappNumber ? buildWhatsAppUrl() : null;
+
+  const statusLabel = isOpen === null ? 'Horario' : isOpen ? 'Abierto ahora' : 'Cerrado ahora';
 
   return (
-    <header
-      className={cn(
-        'fixed inset-x-0 top-0 z-40 transition-all duration-300',
-        isScrolled
-          ? 'border-b border-white/8 bg-brand-darker/85 shadow-elevated backdrop-blur-md'
-          : 'bg-gradient-to-b from-black/55 via-black/25 to-transparent backdrop-blur-[2px]'
-      )}
-    >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <header className="relative z-30 w-full border-b border-white/[0.08]">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:h-20 sm:gap-4 sm:px-6 lg:px-10">
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           aria-label="Volver al inicio"
-          className="flex shrink-0 items-center gap-2.5 rounded-xl px-1 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+          className="flex min-w-0 items-center gap-2.5 rounded-xl bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary sm:gap-3"
         >
-          <RestaurantLogo className="h-12 w-14" alt="" priority />
-          <span className="whitespace-nowrap font-display text-sm font-bold text-brand-light drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)] sm:text-lg">
-            <span className="sm:hidden">{siteConfig.name.split(/\s+/)[0]}</span>
-            <span className="hidden sm:inline">{siteConfig.name}</span>
+          <RestaurantLogo className="h-12 w-16 sm:h-14 sm:w-[4.75rem]" alt="" priority />
+          <span className="flex min-w-0 flex-col items-start text-left">
+            <span className="truncate font-display text-sm font-bold tracking-wider text-brand-light sm:text-lg">
+              {brandFirst}
+              {brandRest ? <span className="text-brand-primary"> {brandRest}</span> : null}
+            </span>
+            <span className="mt-1 hidden text-[11px] tracking-[0.16em] whitespace-nowrap text-brand-light/55 uppercase sm:block">
+              {siteConfig.tagline}
+            </span>
           </span>
         </button>
 
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <nav className="hidden items-center gap-8 text-sm font-medium text-brand-light/75 lg:flex">
           <button
             type="button"
-            onClick={onOpenMenu}
-            className="rounded-full bg-white/[0.08] px-4 py-2 font-heading text-sm font-semibold text-brand-light ring-1 ring-white/[0.12] backdrop-blur-sm transition-all hover:bg-brand-primary/15 hover:text-brand-primary hover:ring-brand-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+            onClick={openMenu}
+            className="relative py-1 text-brand-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand-primary"
           >
-            Menú
+            Menú del día
           </button>
+          <button
+            type="button"
+            onClick={openMenu}
+            className="py-1 transition-colors hover:text-brand-light"
+          >
+            Especialidades
+          </button>
+          <button
+            type="button"
+            onClick={openLocation}
+            className="py-1 transition-colors hover:text-brand-light"
+          >
+            Ubicación
+          </button>
+          {whatsappUrl && (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="py-1 transition-colors hover:text-brand-light"
+            >
+              Contacto
+            </a>
+          )}
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <div className="glass-pill flex items-center gap-2 rounded-full px-2.5 py-1.5 text-xs font-medium text-brand-light sm:px-3">
+            <span className="relative flex size-2">
+              {isOpen && (
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              )}
+              <span
+                className={cn(
+                  'relative inline-flex size-2 rounded-full',
+                  isOpen === null && 'bg-brand-light/40',
+                  isOpen === true && 'bg-emerald-500',
+                  isOpen === false && 'bg-red-400'
+                )}
+              />
+            </span>
+            <span className="hidden min-[420px]:inline">{statusLabel}</span>
+          </div>
+
           <Link
             href="/login"
-            aria-label="Acceso al panel de administración"
-            className="flex size-10 items-center justify-center rounded-full bg-white/[0.06] text-brand-light/60 ring-1 ring-white/[0.12] backdrop-blur-sm transition-all hover:scale-105 hover:text-brand-primary hover:ring-brand-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+            aria-label="Acceso administrativo"
+            title="Acceso administrativo"
+            className="glass-pill flex size-10 items-center justify-center rounded-xl text-brand-light/55 transition-all hover:border-brand-primary/40 hover:text-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
           >
             <Lock className="size-4" aria-hidden />
           </Link>
+
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-label={menuOpen ? 'Cerrar menú de navegación' : 'Abrir menú de navegación'}
+            aria-expanded={menuOpen}
+            className="glass-pill flex size-10 items-center justify-center rounded-xl text-brand-light transition-colors hover:text-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary lg:hidden"
+          >
+            {menuOpen ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
+          </button>
         </div>
+      </div>
+
+      <div className={cn('border-b border-white/10 bg-brand-darker/95 px-6 py-5 backdrop-blur-xl lg:hidden', menuOpen ? 'block' : 'hidden')}>
+        <button
+          type="button"
+          onClick={openMenu}
+          className="block w-full border-b border-white/5 py-2.5 text-left text-base font-semibold text-brand-primary"
+        >
+          Menú del día
+        </button>
+        <button
+          type="button"
+          onClick={openMenu}
+          className="block w-full border-b border-white/5 py-2.5 text-left text-base font-medium text-brand-light"
+        >
+          Especialidades
+        </button>
+        <button
+          type="button"
+          onClick={openLocation}
+          className="block w-full border-b border-white/5 py-2.5 text-left text-base font-medium text-brand-light"
+        >
+          Ubicación
+        </button>
+        {whatsappUrl && (
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setMenuOpen(false)}
+            className="block w-full py-2.5 text-left text-base font-medium text-brand-light"
+          >
+            Contacto
+          </a>
+        )}
       </div>
     </header>
   );
