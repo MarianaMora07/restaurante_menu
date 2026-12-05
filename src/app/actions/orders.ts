@@ -230,3 +230,33 @@ export async function updateOrderStatus(
     return { success: false, error: e instanceof Error ? e.message : 'Unexpected error' };
   }
 }
+
+/** Borra una orden que nunca se confirmó. Solo aplica si sigue en pending,
+    para no borrar ventas ya cobradas ni pisar a otra sesión. */
+export async function deleteOrder(orderId: string): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    const supabase = await createServerClient();
+
+    const { data, error } = await supabase
+      .from('orders')
+      .delete()
+      .eq('id', orderId)
+      .eq('status', 'pending')
+      .select()
+      .maybeSingle();
+
+    if (error) return { success: false, error: 'No se pudo eliminar la orden.' };
+    if (!data) {
+      return {
+        success: false,
+        error: 'Solo se pueden eliminar órdenes pendientes. Esta ya cambió de estado.',
+      };
+    }
+
+    revalidatePath('/dashboard');
+    return { success: true, order: data as Order };
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : 'Unexpected error' };
+  }
+}

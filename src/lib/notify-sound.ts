@@ -91,3 +91,19 @@ export function playStatusChime() {
     { freq: 784, at: 0.12, dur: 0.16 },
   ]);
 }
+
+let lastDeleteId = '';
+let lastDeleteAt = 0;
+
+/** Orden eliminada: dos tonos graves descendentes, distintos del aviso de estado.
+    Ignora solo el eco de la misma orden (el clic y el evento realtime). */
+export function playDeleteChime(orderId?: string) {
+  const now = Date.now();
+  if (orderId && orderId === lastDeleteId && now - lastDeleteAt < 1500) return;
+  lastDeleteId = orderId ?? '';
+  lastDeleteAt = now;
+  playChime([
+    { freq: 587, at: 0, dur: 0.1 },
+    { freq: 349, at: 0.12, dur: 0.22 },
+  ]);
+}

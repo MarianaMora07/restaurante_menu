@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
 import type { Category, DeliveryZone, Dish, Order, Promo, RateConfig, RestaurantSchedule, AdminSection } from '@/types/database';
 import { createClient } from '@/lib/supabase/client';
-import { playNewOrderChime, playStatusChime, primeAudio } from '@/lib/notify-sound';
+import { playDeleteChime, playNewOrderChime, playStatusChime, primeAudio } from '@/lib/notify-sound';
 import { toggleDailyMenu, toggleDishAvailability } from '@/app/actions/dishes';
 import { togglePromoActive } from '@/app/actions/promos';
 import { AdminSidebar, sectionTitles } from './AdminSidebar';
@@ -89,6 +89,11 @@ export function AdminLayout({ categories, dishes, promos, orders: initialOrders,
     setOrders((prev) => prev.map((o) => (o.id === order.id ? order : o)));
   }, []);
 
+  const handleOrderRemoved = useCallback((orderId: string) => {
+    setOrders((prev) => prev.filter((o) => o.id !== orderId));
+    playDeleteChime(orderId);
+  }, []);
+
   const dismissNewOrder = useCallback(() => setNewOrder(null), []);
 
   // Canal único de órdenes: INSERT (lista + toast + chime), UPDATE (lista +
@@ -125,6 +130,7 @@ export function AdminLayout({ categories, dishes, promos, orders: initialOrders,
           } else if (payload.eventType === 'DELETE') {
             const { id } = payload.old as { id: string };
             setOrders((prev) => prev.filter((o) => o.id !== id));
+            playDeleteChime(id);
           }
         }
       )
@@ -192,6 +198,7 @@ export function AdminLayout({ categories, dishes, promos, orders: initialOrders,
             onDishToggle={handleDishToggle}
             onPromoToggle={handlePromoToggle}
             onOrderUpdated={handleOrderUpdated}
+            onOrderRemoved={handleOrderRemoved}
             onNavigate={setActiveSection}
           />
         </main>
@@ -236,6 +243,7 @@ interface ContentRouterProps {
   onDishToggle: (dishId: string, field: 'is_available' | 'is_daily_menu', value: boolean, action: typeof toggleDishAvailability) => void;
   onPromoToggle: (promoId: string, value: boolean) => void;
   onOrderUpdated: (order: Order) => void;
+  onOrderRemoved: (orderId: string) => void;
   onNavigate: (section: AdminSection) => void;
 }
 
@@ -254,6 +262,7 @@ function ContentRouter({
   onDishToggle,
   onPromoToggle,
   onOrderUpdated,
+  onOrderRemoved,
   onNavigate,
 }: ContentRouterProps) {
   switch (activeSection) {
@@ -314,7 +323,7 @@ function ContentRouter({
     case 'history':
       return <HistorySection orders={orders} />;
     case 'orders':
-      return <OrdersLiveSection orders={orders} newIds={newIds} onOrderUpdated={onOrderUpdated} />;
+      return <OrdersLiveSection orders={orders} newIds={newIds} onOrderUpdated={onOrderUpdated} onOrderRemoved={onOrderRemoved} />;
     case 'delivery-zones':
       return <DeliveryZonesCard zones={deliveryZones} orders={orders} />;
     case 'schedule':

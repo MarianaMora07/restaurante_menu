@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bike, Building2, CheckCircle2, Clock, ChefHat, Loader2, MapPin, Package, Printer, Send } from 'lucide-react';
+import { Bike, Building2, CheckCircle2, Clock, ChefHat, Loader2, MapPin, Package, Printer, Send, Trash2 } from 'lucide-react';
 import type { Order, OrderStatus } from '@/types/database';
-import { updateOrderStatus } from '@/app/actions/orders';
+import { deleteOrder, updateOrderStatus } from '@/app/actions/orders';
 import { siteConfig } from '@/config/site';
 import { cn, formatBolivares, formatPrice } from '@/lib/utils';
 import { RestaurantLogo } from '@/components/ui/RestaurantLogo';
@@ -12,6 +12,7 @@ interface OrdersLiveSectionProps {
   orders: Order[];
   newIds: Set<string>;
   onOrderUpdated: (order: Order) => void;
+  onOrderRemoved: (orderId: string) => void;
 }
 
 const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; icon: typeof Clock; bg: string }> = {
@@ -47,12 +48,19 @@ function timeAgo(iso: string): string {
   return `${Math.floor(hrs / 24)}d`;
 }
 
-export function OrdersLiveSection({ orders, newIds, onOrderUpdated }: OrdersLiveSectionProps) {
+export function OrdersLiveSection({ orders, newIds, onOrderUpdated, onOrderRemoved }: OrdersLiveSectionProps) {
   const [filter, setFilter] = useState<OrderStatus | 'all'>('all');
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [printingOrderId, setPrintingOrderId] = useState<string | null>(null);
   const [printAttempts, setPrintAttempts] = useState<Set<string>>(() => new Set());
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!confirmDeleteId) return;
+    const timeout = window.setTimeout(() => setConfirmDeleteId(null), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [confirmDeleteId]);
 
   useEffect(() => {
     if (!printingOrderId) return;
@@ -83,6 +91,27 @@ export function OrdersLiveSection({ orders, newIds, onOrderUpdated }: OrdersLive
     }
     setProcessingId(null);
   }, [orders, onOrderUpdated]);
+
+  const handleDelete = useCallback(async (order: Order) => {
+    if (confirmDeleteId !== order.id) {
+      setConfirmDeleteId(order.id);
+      return;
+    }
+
+    setProcessingId(order.id);
+    const result = await deleteOrder(order.id);
+    if (result.success) {
+      if (printingOrderId === order.id) setPrintingOrderId(null);
+      setConfirmDeleteId(null);
+      onOrderRemoved(order.id);
+    } else {
+      if (result.order) onOrderUpdated(result.order);
+      setConfirmDeleteId(null);
+      setErrorMsg(result.error ?? 'No se pudo eliminar la orden.');
+      setTimeout(() => setErrorMsg(null), 5000);
+    }
+    setProcessingId(null);
+  }, [confirmDeleteId, onOrderRemoved, onOrderUpdated, printingOrderId]);
 
   const filtered = useMemo(() => {
     const active = orders.filter((o) => o.status !== 'dispatched');
@@ -300,6 +329,7 @@ export function OrdersLiveSection({ orders, newIds, onOrderUpdated }: OrdersLive
                   <button
                     type="button"
                     onClick={() => {
+                      setConfirmDeleteId(null);
                       setPrintAttempts((current) => new Set(current).add(order.id));
                       setPrintingOrderId(order.id);
                     }}
@@ -310,6 +340,29 @@ export function OrdersLiveSection({ orders, newIds, onOrderUpdated }: OrdersLive
                     <Printer className="size-4" aria-hidden />
                     <span className="hidden sm:inline">{printAttempts.has(order.id) ? 'Reintentar' : 'Imprimir'}</span>
                   </button>
+                  {order.status === 'pending' && (
+                    <button
+                      type="button"
+                      disabled={processingId === order.id}
+                      onClick={() => handleDelete(order)}
+                      aria-label={
+                        confirmDeleteId === order.id
+                          ? `Confirmar eliminación${order.order_number != null ? ` de la orden ${String(order.order_number).padStart(4, '0')}` : ''}`
+                          : `Eliminar orden pendiente${order.order_number != null ? ` ${String(order.order_number).padStart(4, '0')}` : ''}`
+                      }
+                      title={confirmDeleteId === order.id ? 'Quitar esta orden de ventas e historial' : 'Eliminar porque no se confirmó por WhatsApp'}
+                      className="flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-xs font-semibold text-red-300 ring-1 ring-red-500/30 transition-colors hover:bg-red-500/15 hover:text-red-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400 disabled:opacity-50"
+                    >
+                      {processingId === order.id ? (
+                        <Loader2 className="size-4 animate-spin" aria-hidden />
+                      ) : (
+                        <Trash2 className="size-4" aria-hidden />
+                      )}
+                      <span className={confirmDeleteId === order.id ? undefined : 'hidden sm:inline'}>
+                        {confirmDeleteId === order.id ? 'Confirmar' : 'Eliminar'}
+                      </span>
+                    </button>
+                  )}
                 </div>
               </div>
             );
