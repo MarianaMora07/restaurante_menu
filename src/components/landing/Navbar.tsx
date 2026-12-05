@@ -54,12 +54,12 @@ export function Navbar({ onOpenMenu, isOpen }: NavbarProps) {
           className="flex min-w-0 items-center gap-2.5 rounded-xl bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary sm:gap-3"
         >
           <RestaurantLogo className="h-12 w-16 sm:h-14 sm:w-[4.75rem]" alt="" priority />
-          <span className="flex min-w-0 flex-col items-start text-left">
-            <span className="truncate font-display text-sm font-bold tracking-wider text-brand-light sm:text-lg">
+          <span className="flex min-w-0 flex-col items-start overflow-hidden text-left">
+            <span className="w-full truncate font-display text-sm font-bold tracking-wider text-brand-light sm:text-lg">
               {brandFirst}
               {brandRest ? <span className="text-brand-primary"> {brandRest}</span> : null}
             </span>
-            <span className="mt-1 hidden text-[11px] tracking-[0.16em] whitespace-nowrap text-brand-light/55 uppercase sm:block">
+            <span className="mt-1 hidden w-full truncate text-[11px] tracking-[0.16em] text-brand-light/55 uppercase sm:block">
               {siteConfig.tagline}
             </span>
           </span>
@@ -100,7 +100,7 @@ export function Navbar({ onOpenMenu, isOpen }: NavbarProps) {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-          <div className="glass-pill flex items-center gap-2 rounded-full px-2.5 py-1.5 text-xs font-medium text-brand-light sm:px-3">
+          <div className="glass-pill flex items-center gap-2 overflow-hidden rounded-full px-2.5 py-1.5 text-xs font-medium text-brand-light sm:px-3">
             <span className="relative flex size-2">
               {isOpen && (
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />

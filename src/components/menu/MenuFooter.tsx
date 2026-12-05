@@ -92,7 +92,7 @@ export function MenuFooter({ schedule, onBack }: MenuFooterProps) {
       </div>
 
       <div className="border-t border-brand-primary/15 bg-brand-darker text-brand-light/45">
-        <div className="mx-auto flex max-w-6xl items-center justify-center px-5 py-3 text-[10px] sm:px-8">
+        <div className="mx-auto flex max-w-6xl items-center justify-center px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-[10px] sm:px-8">
           <p>© {year} {siteConfig.name}</p>
         </div>
       </div>

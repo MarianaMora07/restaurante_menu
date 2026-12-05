@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Loader2, Lock, Mail } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { primeAudio } from '@/lib/notify-sound';
 import { RestaurantLogo } from '@/components/ui/RestaurantLogo';
 
 const inputClasses =
@@ -19,6 +20,8 @@ export default function LoginPage() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    // Gesto del usuario: desbloquea el audio de notificaciones del panel.
+    primeAudio();
     setError(null);
     setIsSubmitting(true);
 

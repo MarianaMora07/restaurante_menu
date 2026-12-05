@@ -12,6 +12,7 @@ import { siteConfig } from '@/config/site';
 import { uploadImage } from '@/app/actions/storage';
 import { saveMenuTemplate, deleteMenuTemplate } from '@/app/actions/settings';
 import { compressToWebp } from '@/lib/image-compress';
+import { compareDailyCategories } from '@/lib/menu';
 
 interface DailyMenuSectionProps {
   categories: Category[];
@@ -20,22 +21,10 @@ interface DailyMenuSectionProps {
   menuTemplate: string | null;
 }
 
-const CATEGORY_ORDER: Record<string, number> = {
-  contornos: 900,
-  bebidas: 950,
-  postres: 1000,
-};
-
 const BOTTOM_CATEGORIES = ['bebidas', 'postres'];
 
 function sortCategories(categories: Category[]): Category[] {
-  return [...categories].sort((a, b) => {
-    const aKey = a.name.toLowerCase();
-    const bKey = b.name.toLowerCase();
-    const aOrder = CATEGORY_ORDER[aKey] ?? a.display_order;
-    const bOrder = CATEGORY_ORDER[bKey] ?? b.display_order;
-    return aOrder - bOrder;
-  });
+  return [...categories].sort(compareDailyCategories);
 }
 
 export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: DailyMenuSectionProps) {
@@ -270,7 +259,7 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
   ) => (
     <div key={key}>
       {showDivider && <div className="mx-8 border-t border-brand-primary/10" />}
-      <div className="px-8 py-5">
+      <div className="px-4 sm:px-8 py-5">
         <div className="mb-4 flex items-center gap-3">
           <span className="inline-block rounded-full bg-brand-primary/15 px-3 py-1 font-heading text-[10px] font-bold tracking-[0.2em] text-brand-primary uppercase">
             {category.name}
@@ -288,7 +277,7 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-3">
-                    <h5 className="font-heading text-sm font-bold text-brand-light sm:text-base">
+                    <h5 className="min-w-0 truncate font-heading text-sm font-bold text-brand-light sm:text-base">
                       {dish.name}
                     </h5>
                     <DualPrice amount={dish.price} rate={rate} align="end" className="shrink-0 text-xs font-bold text-brand-primary sm:text-sm" />
@@ -419,7 +408,7 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
       {hasContent ? (
         <div ref={previewRef} className="overflow-hidden rounded-2xl bg-brand-darker ring-1 ring-brand-primary/20">
           {/* Header */}
-          <div className="border-b border-brand-primary/15 bg-brand-dark/60 px-8 py-6 text-center">
+          <div className="border-b border-brand-primary/15 bg-brand-dark/60 px-4 sm:px-8 py-6 text-center">
             <RestaurantLogo className="mx-auto mb-2 h-20 w-24" alt="" />
             <p className="font-display text-2xl font-bold tracking-tight text-brand-primary">
               {siteConfig.name}
@@ -442,7 +431,7 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
           {dailySides.length > 0 && (
             <>
               <div className="mx-8 border-t border-brand-primary/10" />
-              <div className="px-8 py-5">
+              <div className="px-4 sm:px-8 py-5">
                 <div className="mb-4 flex items-center gap-3">
                   <span className="inline-block rounded-full bg-brand-primary/15 px-3 py-1 font-heading text-[10px] font-bold tracking-[0.2em] text-brand-primary uppercase">
                     Contornos
@@ -497,7 +486,7 @@ export function DailyMenuSection({ categories, dishes, rate, menuTemplate }: Dai
           )}
 
           {/* Footer */}
-          <div className="border-t border-white/5 bg-brand-dark/40 px-8 py-4 text-center">
+          <div className="border-t border-white/5 bg-brand-dark/40 px-4 sm:px-8 py-4 text-center">
             <p className="text-[11px] text-brand-light/35">
               Precios en USD ·{' '}
               {rate

@@ -124,7 +124,7 @@ export function DeliveryZonesCard({ zones, orders }: DeliveryZonesCardProps) {
                 isActive ? 'border-white/[0.08] bg-white/[0.025]' : 'border-white/[0.05] bg-brand-darker/40'
               )}
             >
-              <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_auto] items-center gap-2.5">
+              <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_auto] items-center gap-2.5 sm:grid-cols-[minmax(0,1fr)_5.5rem_auto]">
                 <input
                   type="text"
                   placeholder="Nombre de la zona"

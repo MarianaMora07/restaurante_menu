@@ -128,7 +128,7 @@ export function AdminSidebar({ activeSection, onNavigate, onLogout, isOpen, onCl
       {/* Overlay móvil */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm animate-fade-in lg:hidden"
+          className="fixed inset-0 z-[55] bg-black/60 backdrop-blur-sm animate-fade-in lg:hidden"
           onClick={onClose}
           aria-hidden
         />
@@ -137,7 +137,7 @@ export function AdminSidebar({ activeSection, onNavigate, onLogout, isOpen, onCl
       {/* Sidebar */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-brand-dark ring-1 ring-brand-primary/15 transition-transform duration-300 ease-out',
+          'fixed inset-y-0 left-0 z-[60] flex w-64 flex-col bg-brand-dark ring-1 ring-brand-primary/15 transition-transform duration-300 ease-out',
           'lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 lg:rounded-none',
           isOpen ? 'translate-x-0' : '-translate-x-full'
         )}
@@ -221,7 +221,7 @@ export function AdminSidebar({ activeSection, onNavigate, onLogout, isOpen, onCl
         </nav>
 
         {/* Logout */}
-        <div className="border-t border-white/5 px-3 py-3">
+        <div className="border-t border-white/5 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={onLogout}

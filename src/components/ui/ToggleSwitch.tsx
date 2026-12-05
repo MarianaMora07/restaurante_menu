@@ -21,7 +21,7 @@ export function ToggleSwitch({
 }: ToggleSwitchProps) {
   return (
     <label className="flex cursor-pointer items-center justify-end gap-2 select-none">
-      <span className="text-xs font-medium text-brand-light/55">{label}</span>
+      <span className="min-w-0 truncate text-xs font-medium text-brand-light/55">{label}</span>
       <button
         type="button"
         role="switch"

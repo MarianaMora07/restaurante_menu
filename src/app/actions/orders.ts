@@ -62,7 +62,7 @@ export async function saveOrder(payload: unknown): Promise<ActionResult> {
     const uniqueIds = [...new Set(allIds)];
 
     const [{ data: dishes, error: dishError }, zones, rateConfig] = await Promise.all([
-      supabaseAdmin.from('dishes').select('id, name, price, is_available').in('id', uniqueIds),
+      supabaseAdmin.from('dishes').select('id, name, price, is_available, max_sides').in('id', uniqueIds),
       loadDeliveryZones(),
       getRateConfig(),
     ]);
@@ -76,6 +76,11 @@ export async function saveOrder(payload: unknown): Promise<ActionResult> {
       const dish = priceById.get(item.id);
       if (!dish) return { success: false, error: 'Un plato del pedido ya no está disponible.' };
       if (!dish.is_available) return { success: false, error: `${dish.name} se agotó y no está disponible.` };
+
+      const maxSides = dish.max_sides ?? 3;
+      if ((item.sideDishes?.length ?? 0) > maxSides) {
+        return { success: false, error: `${dish.name} admite máximo ${maxSides} contorno${maxSides > 1 ? 's' : ''}.` };
+      }
 
       const sides = [];
       let sidesUnit = 0;

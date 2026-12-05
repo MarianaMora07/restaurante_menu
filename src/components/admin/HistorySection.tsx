@@ -394,7 +394,7 @@ export function HistorySection({ orders }: HistorySectionProps) {
                         onClick={() => setExpandedId(isExpanded ? null : order.id)}
                         className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.03]"
                       >
-                        <span className="shrink-0 text-xs font-semibold text-brand-light/40">
+                        <span className="hidden shrink-0 text-xs font-semibold text-brand-light/40 sm:inline">
                           {formatTime(order.created_at)}
                         </span>
                         {order.order_number != null && (

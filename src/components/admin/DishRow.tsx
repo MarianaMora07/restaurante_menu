@@ -50,7 +50,7 @@ export function DishRow({
           className="mt-0.5 text-sm font-medium text-brand-primary"
         />
       </div>
-      <div className="flex shrink-0 flex-col gap-2">
+      <div className="flex flex-col gap-2 overflow-hidden">
         <ToggleSwitch
           label="Agotado"
           title="Desactivar esta opción mostrará el plato con la insignia 'Agotado' en la vista pública sin eliminarlo del catálogo."

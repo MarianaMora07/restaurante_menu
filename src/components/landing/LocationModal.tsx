@@ -125,11 +125,11 @@ export function LocationModal({ schedule, isOpen, onClose }: LocationModalProps)
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
                 onLoad={() => setMapReady(true)}
-                className={cn('h-56 w-full border-0 sm:h-72', mapReady ? 'opacity-100' : 'opacity-0')}
+                className={cn('h-56 max-h-[40vh] w-full border-0 sm:h-72', mapReady ? 'opacity-100' : 'opacity-0')}
               />
             </>
           ) : (
-            <div className="flex h-52 flex-col items-center justify-center gap-3 bg-[radial-gradient(circle_at_center,rgb(242_174_46/0.16),transparent_62%)] px-6 text-center sm:h-60">
+            <div className="flex h-52 max-h-[40vh] flex-col items-center justify-center gap-3 bg-[radial-gradient(circle_at_center,rgb(242_174_46/0.16),transparent_62%)] px-6 text-center sm:h-60">
               <span className="flex size-14 items-center justify-center rounded-full bg-brand-primary/15 ring-1 ring-brand-primary/30">
                 <MapPin className="size-7 text-brand-primary" aria-hidden />
               </span>

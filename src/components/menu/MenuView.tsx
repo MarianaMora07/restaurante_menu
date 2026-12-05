@@ -6,6 +6,7 @@ import { ArrowLeft, CheckCircle2, Search, ShoppingBag, UtensilsCrossed, X } from
 import type { Category, DeliveryZone, Dish, Promo, RestaurantSchedule, UsdRateInfo } from '@/types/database';
 import { siteConfig } from '@/config/site';
 import { formatPrice } from '@/lib/utils';
+import { canHaveSides, compareDailyCategories } from '@/lib/menu';
 import { CategoryTabs } from './CategoryTabs';
 import { DishCard } from './DishCard';
 import { DishModal } from './DishModal';
@@ -109,14 +110,6 @@ function MenuViewContent({
     [liveDishes]
   );
 
-  const EXCLUDED_SIDE_CATEGORIES = ['bebidas', 'postres'];
-
-  const dishCategoryName = (dish: Dish) =>
-    categories.find((c) => c.id === dish.category_id)?.name?.toLowerCase() ?? '';
-
-  const canHaveSides = (dish: Dish) =>
-    !dish.is_side_dish && !EXCLUDED_SIDE_CATEGORIES.includes(dishCategoryName(dish));
-
   const groups = useMemo<DishGroup[]>(() => {
     if (activeCategory === 'daily') {
       const mainDishes = liveDishes.filter((d) => d.is_daily_menu && !d.is_side_dish);
@@ -131,18 +124,12 @@ function MenuViewContent({
         entry.dishes.push(dish);
         grouped.set(key, entry);
       }
-      const categoryOrder = ['contornos', 'bebidas', 'postres'];
       const sortedKeys = Array.from(grouped.keys()).sort((a, b) => {
         const aCat = categories.find((c) => c.id === a);
         const bCat = categories.find((c) => c.id === b);
-        if (aCat && bCat) {
-          const aIdx = categoryOrder.indexOf(aCat.name.toLowerCase());
-          const bIdx = categoryOrder.indexOf(bCat.name.toLowerCase());
-          if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
-          if (aIdx !== -1) return 1;
-          if (bIdx !== -1) return 1;
-          return aCat.display_order - bCat.display_order;
-        }
+        if (aCat && bCat) return compareDailyCategories(aCat, bCat);
+        if (aCat) return -1;
+        if (bCat) return 1;
         return 0;
       });
       for (const key of sortedKeys) {
@@ -322,7 +309,7 @@ function MenuViewContent({
                       onOpen={setSelectedDish}
                       viewOnly={dish.is_side_dish}
                       onRequestAdd={(d) => {
-                        if (canHaveSides(d)) setSideDishTarget(d);
+                        if (canHaveSides(d, categories)) setSideDishTarget(d);
                         else addDishWithSides(d, []);
                       }}
                     />
@@ -357,7 +344,7 @@ function MenuViewContent({
       <MenuFooter schedule={schedule} onBack={onBack} />
 
       {count > 0 && !isCartOpen && (
-        <div className="fixed right-4 bottom-5 z-40 flex flex-col items-end gap-3">
+        <div className="fixed right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-3">
           {/* Toast de confirmación */}
           <AnimatePresence>
             {justAdded && (
@@ -446,7 +433,7 @@ function MenuViewContent({
         rate={rate}
         onClose={() => setSelectedDish(null)}
         onRequestAdd={(d) => {
-          if (canHaveSides(d)) {
+          if (canHaveSides(d, categories)) {
             setSelectedDish(null);
             setSideDishTarget(d);
           } else {

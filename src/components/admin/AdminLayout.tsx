@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useCallback, useOptimistic, useTransition } from 'react';
+import { useState, useCallback, useEffect, useOptimistic, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
 import type { Category, DeliveryZone, Dish, Order, Promo, RateConfig, RestaurantSchedule, AdminSection } from '@/types/database';
 import { createClient } from '@/lib/supabase/client';
+import { playNewOrderChime, playStatusChime, primeAudio } from '@/lib/notify-sound';
 import { toggleDailyMenu, toggleDishAvailability } from '@/app/actions/dishes';
 import { togglePromoActive } from '@/app/actions/promos';
 import { AdminSidebar, sectionTitles } from './AdminSidebar';
@@ -17,6 +18,7 @@ import { DailyMenuSection } from './DailyMenuSection';
 import { DeliveryZonesCard } from './DeliveryZonesCard';
 import { HistorySection } from './HistorySection';
 import { OrdersLiveSection } from './OrdersLiveSection';
+import { NewOrderNotifications } from './NewOrderNotifications';
 import { RateSettingsCard } from './RateSettingsCard';
 import { ScheduleSection } from './ScheduleSection';
 
@@ -34,12 +36,18 @@ interface AdminLayoutProps {
 type DishFlag = { type: 'dish'; id: string; field: 'is_available' | 'is_daily_menu'; value: boolean };
 type PromoFlag = { type: 'promo'; id: string; value: boolean };
 
-export function AdminLayout({ categories, dishes, promos, orders, deliveryZones, rateConfig, schedule, menuTemplate }: AdminLayoutProps) {
+export function AdminLayout({ categories, dishes, promos, orders: initialOrders, deliveryZones, rateConfig, schedule, menuTemplate }: AdminLayoutProps) {
   const router = useRouter();
   const [activeSection, setActiveSection] = useState<AdminSection>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  // Fuente única de verdad de órdenes en vivo: alimenta dashboard, órdenes,
+  // historial y zonas desde un solo canal (ver efecto más abajo).
+  const [orders, setOrders] = useState<Order[]>(initialOrders);
+  const [newOrder, setNewOrder] = useState<Order | null>(null);
+  const [newIds, setNewIds] = useState<Set<string>>(new Set());
 
   const [optimisticDishes, applyDishOptimistic] = useOptimistic(
     dishes,
@@ -76,6 +84,57 @@ export function AdminLayout({ categories, dishes, promos, orders, deliveryZones,
     },
     [applyPromoOptimistic]
   );
+
+  const handleOrderUpdated = useCallback((order: Order) => {
+    setOrders((prev) => prev.map((o) => (o.id === order.id ? order : o)));
+  }, []);
+
+  const dismissNewOrder = useCallback(() => setNewOrder(null), []);
+
+  // Canal único de órdenes: INSERT (lista + toast + chime), UPDATE (lista +
+  // chime de estado venga de donde venga) y DELETE. El navegador solo permite
+  // audio tras un gesto del usuario en la pestaña.
+  useEffect(() => {
+    const gestures = ['pointerdown', 'keydown'] as const;
+    gestures.forEach((g) => window.addEventListener(g, primeAudio));
+
+    const supabase = createClient();
+    const channel = supabase
+      .channel('orders-admin')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'orders' },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const order = payload.new as Order;
+            setOrders((prev) => (prev.some((o) => o.id === order.id) ? prev : [order, ...prev]));
+            setNewOrder(order);
+            setNewIds((prev) => new Set(prev).add(order.id));
+            setTimeout(() => {
+              setNewIds((prev) => {
+                const next = new Set(prev);
+                next.delete(order.id);
+                return next;
+              });
+            }, 3000);
+            playNewOrderChime();
+          } else if (payload.eventType === 'UPDATE') {
+            const updated = payload.new as Order;
+            setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+            playStatusChime();
+          } else if (payload.eventType === 'DELETE') {
+            const { id } = payload.old as { id: string };
+            setOrders((prev) => prev.filter((o) => o.id !== id));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      gestures.forEach((g) => window.removeEventListener(g, primeAudio));
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   async function handleLogout() {
     const supabase = createClient();
@@ -124,6 +183,7 @@ export function AdminLayout({ categories, dishes, promos, orders, deliveryZones,
             dishes={optimisticDishes}
             promos={optimisticPromos}
             orders={orders}
+            newIds={newIds}
             deliveryZones={deliveryZones}
             rateConfig={rateConfig}
             schedule={schedule}
@@ -131,16 +191,20 @@ export function AdminLayout({ categories, dishes, promos, orders, deliveryZones,
             isPending={isPending}
             onDishToggle={handleDishToggle}
             onPromoToggle={handlePromoToggle}
+            onOrderUpdated={handleOrderUpdated}
             onNavigate={setActiveSection}
           />
         </main>
       </div>
 
+      {/* Notificación en vivo de órdenes nuevas (toast + sonido) */}
+      <NewOrderNotifications order={newOrder} onDismiss={dismissNewOrder} onNavigate={setActiveSection} />
+
       {/* Error toast */}
       {error && (
         <div
           role="alert"
-          className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl bg-red-600 px-4 py-3 text-sm font-medium text-white shadow-lg animate-slide-up"
+          className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl bg-red-600 px-4 py-3 text-sm font-medium text-white shadow-lg animate-slide-up"
         >
           <span className="truncate">{error}</span>
           <button
@@ -163,6 +227,7 @@ interface ContentRouterProps {
   dishes: Dish[];
   promos: Promo[];
   orders: Order[];
+  newIds: Set<string>;
   deliveryZones: DeliveryZone[];
   rateConfig: RateConfig;
   schedule: RestaurantSchedule;
@@ -170,6 +235,7 @@ interface ContentRouterProps {
   isPending: boolean;
   onDishToggle: (dishId: string, field: 'is_available' | 'is_daily_menu', value: boolean, action: typeof toggleDishAvailability) => void;
   onPromoToggle: (promoId: string, value: boolean) => void;
+  onOrderUpdated: (order: Order) => void;
   onNavigate: (section: AdminSection) => void;
 }
 
@@ -179,6 +245,7 @@ function ContentRouter({
   dishes,
   promos,
   orders,
+  newIds,
   deliveryZones,
   rateConfig,
   schedule,
@@ -186,6 +253,7 @@ function ContentRouter({
   isPending,
   onDishToggle,
   onPromoToggle,
+  onOrderUpdated,
   onNavigate,
 }: ContentRouterProps) {
   switch (activeSection) {
@@ -246,7 +314,7 @@ function ContentRouter({
     case 'history':
       return <HistorySection orders={orders} />;
     case 'orders':
-      return <OrdersLiveSection initialOrders={orders} />;
+      return <OrdersLiveSection orders={orders} newIds={newIds} onOrderUpdated={onOrderUpdated} />;
     case 'delivery-zones':
       return <DeliveryZonesCard zones={deliveryZones} orders={orders} />;
     case 'schedule':

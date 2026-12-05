@@ -18,6 +18,7 @@ export const DishPayloadSchema = z.object({
   is_daily_menu: z.boolean(),
   is_side_dish: z.boolean(),
   side_dish_group: z.string().max(60).nullable(),
+  max_sides: z.number().int().min(1).max(3).default(3),
 });
 
 export const CategoryPayloadSchema = z.object({

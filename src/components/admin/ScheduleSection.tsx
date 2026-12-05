@@ -100,7 +100,7 @@ export function ScheduleSection({ schedule }: ScheduleSectionProps) {
             <div
               key={d.day}
               className={cn(
-                'flex items-center gap-3 rounded-xl bg-white/[0.04] px-3.5 py-2.5 ring-1 ring-white/[0.06]',
+                'flex flex-wrap items-center gap-3 gap-y-1.5 rounded-xl bg-white/[0.04] px-3.5 py-2.5 ring-1 ring-white/[0.06]',
                 !d.isOpen && 'opacity-55'
               )}
             >

@@ -81,7 +81,7 @@ export function HeroSection({ onOpenMenu, featuredDish, isOpen }: HeroSectionPro
                 <div className="pointer-events-none absolute -top-12 -right-12 size-32 rounded-full bg-brand-primary/15 blur-2xl" />
 
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-[10px] font-bold tracking-[0.12em] whitespace-nowrap text-brand-primary uppercase sm:text-[11px] sm:tracking-[0.18em]">
+                  <span className="flex min-w-0 items-center gap-1.5 text-[10px] font-bold tracking-[0.12em] text-brand-primary uppercase sm:text-[11px] sm:tracking-[0.18em]">
                     <span className="size-1.5 shrink-0 rounded-full bg-brand-primary" />
                     Recomendación del Chef
                   </span>

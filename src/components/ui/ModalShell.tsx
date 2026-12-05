@@ -30,7 +30,7 @@ export function ModalShell({ onClose, label, panelClassName, children }: ModalSh
       role="dialog"
       aria-modal="true"
       aria-label={label}
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6"
+      className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6"
     >
       <div
         className="absolute inset-0 animate-fade-in bg-black/60 backdrop-blur-sm"
@@ -39,7 +39,7 @@ export function ModalShell({ onClose, label, panelClassName, children }: ModalSh
       />
       <div
         className={cn(
-          'relative flex max-h-[92dvh] w-full animate-slide-up flex-col overflow-hidden rounded-t-3xl bg-brand-dark shadow-2xl ring-1 ring-white/10 sm:max-w-lg sm:rounded-3xl',
+          'relative flex max-h-[92dvh] w-full animate-slide-up flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] rounded-t-3xl bg-brand-dark shadow-2xl ring-1 ring-white/10 sm:max-w-lg sm:rounded-3xl',
           panelClassName
         )}
       >

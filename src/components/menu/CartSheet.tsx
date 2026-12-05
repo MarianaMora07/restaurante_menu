@@ -482,7 +482,7 @@ export function CartSheet({ rate, deliveryZones, onClose }: CartSheetProps) {
 
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="customer-name" className="text-xs font-semibold text-brand-light/70">
-                      Nombre del cliente <span className="font-normal text-brand-light/35">(opcional)</span>
+                      Nombre del cliente <span className="font-normal text-brand-light/35">(obligatorio)</span>
                     </label>
                     <input
                       id="customer-name"

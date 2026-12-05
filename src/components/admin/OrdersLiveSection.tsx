@@ -1,16 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bike, Building2, CheckCircle2, Clock, ChefHat, Loader2, MapPin, Package, Printer, RefreshCw, Send } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Bike, Building2, CheckCircle2, Clock, ChefHat, Loader2, MapPin, Package, Printer, Send } from 'lucide-react';
 import type { Order, OrderStatus } from '@/types/database';
-import { createClient } from '@/lib/supabase/client';
 import { updateOrderStatus } from '@/app/actions/orders';
 import { siteConfig } from '@/config/site';
 import { cn, formatBolivares, formatPrice } from '@/lib/utils';
 import { RestaurantLogo } from '@/components/ui/RestaurantLogo';
 
 interface OrdersLiveSectionProps {
-  initialOrders: Order[];
+  orders: Order[];
+  newIds: Set<string>;
+  onOrderUpdated: (order: Order) => void;
 }
 
 const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; icon: typeof Clock; bg: string }> = {
@@ -46,15 +47,12 @@ function timeAgo(iso: string): string {
   return `${Math.floor(hrs / 24)}d`;
 }
 
-export function OrdersLiveSection({ initialOrders }: OrdersLiveSectionProps) {
-  const [orders, setOrders] = useState<Order[]>(initialOrders);
+export function OrdersLiveSection({ orders, newIds, onOrderUpdated }: OrdersLiveSectionProps) {
   const [filter, setFilter] = useState<OrderStatus | 'all'>('all');
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [printingOrderId, setPrintingOrderId] = useState<string | null>(null);
   const [printAttempts, setPrintAttempts] = useState<Set<string>>(() => new Set());
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const prevIdsRef = useRef<Set<string>>(new Set(initialOrders.map((o) => o.id)));
-  const [newIds, setNewIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (!printingOrderId) return;
@@ -69,57 +67,22 @@ export function OrdersLiveSection({ initialOrders }: OrdersLiveSectionProps) {
     };
   }, [printingOrderId]);
 
-  useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel('orders-realtime')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'orders' },
-        (payload) => {
-          if (payload.eventType === 'INSERT') {
-            const newOrder = payload.new as Order;
-            setOrders((prev) => [newOrder, ...prev]);
-            setNewIds((prev) => new Set(prev).add(newOrder.id));
-            setTimeout(() => {
-              setNewIds((prev) => {
-                const next = new Set(prev);
-                next.delete(newOrder.id);
-                return next;
-              });
-            }, 3000);
-          } else if (payload.eventType === 'UPDATE') {
-            const updated = payload.new as Order;
-            setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
-          } else if (payload.eventType === 'DELETE') {
-            const deleted = payload.old as { id: string };
-            setOrders((prev) => prev.filter((o) => o.id !== deleted.id));
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
-
   const handleStatusChange = useCallback(async (orderId: string, newStatus: OrderStatus) => {
     setProcessingId(orderId);
     const current = orders.find((o) => o.id === orderId);
     const result = await updateOrderStatus(orderId, newStatus, current?.status);
     if (result.success && result.order) {
-      setOrders((prev) => prev.map((o) => (o.id === orderId ? result.order! : o)));
+      onOrderUpdated(result.order);
     } else {
       // Conflicto de estado: sincronizar con el valor real del servidor.
       if (result.order) {
-        setOrders((prev) => prev.map((o) => (o.id === orderId ? result.order! : o)));
+        onOrderUpdated(result.order);
       }
       setErrorMsg(result.error ?? 'No se pudo actualizar la orden.');
       setTimeout(() => setErrorMsg(null), 5000);
     }
     setProcessingId(null);
-  }, [orders]);
+  }, [orders, onOrderUpdated]);
 
   const filtered = useMemo(() => {
     const active = orders.filter((o) => o.status !== 'dispatched');
@@ -216,20 +179,20 @@ export function OrdersLiveSection({ initialOrders }: OrdersLiveSectionProps) {
                     <Icon className={cn('size-4', cfg.color)} aria-hidden />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 gap-y-0.5">
                       {order.order_number != null && (
                         <span className="rounded-md bg-brand-primary/15 px-1.5 py-0.5 font-heading text-[11px] font-bold text-brand-primary ring-1 ring-brand-primary/25">
                           #{String(order.order_number).padStart(4, '0')}
                         </span>
                       )}
-                      <span className="text-sm font-bold text-brand-light">
+                      <span className="min-w-0 truncate text-sm font-bold text-brand-light">
                         {order.customer_name?.trim() || 'Sin nombre'}
                       </span>
                       <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', cfg.bg, cfg.color)}>
                         {cfg.label}
                       </span>
                     </div>
-                    <div className="mt-0.5 flex items-center gap-2 text-[11px] text-brand-light/40">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 gap-y-0.5 text-[11px] text-brand-light/40">
                       <span>{formatTime(order.created_at)}</span>
                       <span>·</span>
                       <span className={cn(

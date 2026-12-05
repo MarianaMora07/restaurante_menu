@@ -25,7 +25,7 @@ export function PromoRow({ promo, isPending, onToggleActive, onEdit }: PromoRowP
           {promo.duration_seconds}s · orden {promo.display_order}
         </p>
       </div>
-      <div className="shrink-0">
+      <div className="overflow-hidden">
         <ToggleSwitch
           label="Activa"
           title="Las promociones inactivas se guardan en el catálogo pero no aparecen en el carrusel público."

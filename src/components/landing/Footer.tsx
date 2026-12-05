@@ -52,7 +52,7 @@ export function Footer({ schedule }: FooterProps) {
           ))}
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center justify-center gap-4">
           <button
             type="button"
             onClick={openLocation}

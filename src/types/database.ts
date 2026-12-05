@@ -19,6 +19,7 @@ export interface Dish {
   is_daily_menu: boolean;
   is_side_dish: boolean;
   side_dish_group: string | null;
+  max_sides?: number;
   created_at?: string;
   updated_at?: string;
 }

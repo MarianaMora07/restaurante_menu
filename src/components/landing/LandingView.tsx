@@ -74,7 +74,8 @@ export function LandingView({ onOpenMenu, schedule, featuredDish, isOpen }: Land
             alt=""
             fill
             priority
-            sizes="100vw"
+            // El literal "100vw" dispara un aviso: al cargar, la portada sigue en rotateY y el ancho medido es menor al viewport.
+            sizes="(min-width: 1px) 100vw"
             className="scale-105 object-cover object-center"
           />
         ) : (

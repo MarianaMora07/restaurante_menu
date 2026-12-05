@@ -8,6 +8,8 @@ import { deleteDish, saveDish } from '@/app/actions/dishes';
 import { generateDishDescription } from '@/app/actions/ai-description';
 import { uploadImage } from '@/app/actions/storage';
 import { compressToWebp } from '@/lib/image-compress';
+import { canHaveSides } from '@/lib/menu';
+import { cn } from '@/lib/utils';
 import {
   checkboxRowClasses,
   Field,
@@ -37,6 +39,13 @@ export function DishFormModal({ dish, categories, onClose }: DishFormModalProps)
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingDescription, setIsGeneratingDescription] = useState(false);
+  const [maxSides, setMaxSides] = useState(dish?.max_sides ?? 3);
+
+  // Misma regla que el menú público: solo platos que admiten contornos.
+  const showMaxSides = canHaveSides(
+    { category_id: categoryId, is_side_dish: dish?.is_side_dish ?? false },
+    categories
+  );
 
   async function handleGenerateDescription() {
     if (!name.trim() || isGeneratingDescription) return;
@@ -109,6 +118,7 @@ export function DishFormModal({ dish, categories, onClose }: DishFormModalProps)
         is_daily_menu: isDailyMenu,
         is_side_dish: dish?.is_side_dish ?? false,
         side_dish_group: dish?.side_dish_group ?? null,
+        max_sides: maxSides,
       });
 
       if (!result.success) {
@@ -231,6 +241,32 @@ export function DishFormModal({ dish, categories, onClose }: DishFormModalProps)
             />
           </Field>
         </div>
+
+        {showMaxSides && (
+          <Field
+            label="Máximo de contornos"
+            hint="Cuántos contornos podrá elegir el cliente al ordenar este plato."
+          >
+            <div className="flex gap-2" role="group" aria-label="Máximo de contornos">
+              {[1, 2, 3].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setMaxSides(n)}
+                  aria-pressed={maxSides === n}
+                  className={cn(
+                    'h-11 flex-1 rounded-xl font-heading text-sm font-bold ring-1 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary',
+                    maxSides === n
+                      ? 'bg-brand-accent text-brand-darker ring-brand-accent'
+                      : 'bg-white/[0.04] text-brand-light/60 ring-white/15 hover:bg-white/[0.07]'
+                  )}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </Field>
+        )}
 
         <AiDescriptionField
           value={description}

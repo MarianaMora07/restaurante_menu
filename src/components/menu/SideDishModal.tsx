@@ -8,8 +8,6 @@ import type { Dish } from '@/types/database';
 import { cn, formatPrice } from '@/lib/utils';
 import { ModalShell } from '@/components/ui/ModalShell';
 
-const MAX_SIDES = 3;
-
 interface SideDishModalProps {
   dish: Dish;
   availableSides: Dish[];
@@ -23,6 +21,7 @@ interface SideGroup {
 }
 
 export function SideDishModal({ dish, availableSides, onConfirm, onSkip }: SideDishModalProps) {
+  const maxSides = dish.max_sides ?? 3;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const prefersReducedMotion = useReducedMotion();
 
@@ -47,7 +46,7 @@ export function SideDishModal({ dish, availableSides, onConfirm, onSkip }: SideD
       const next = new Set(prev);
       if (next.has(sideId)) {
         next.delete(sideId);
-      } else if (next.size < MAX_SIDES) {
+      } else if (next.size < maxSides) {
         next.add(sideId);
       }
       return next;
@@ -90,7 +89,7 @@ export function SideDishModal({ dish, availableSides, onConfirm, onSkip }: SideD
         </div>
         <div className="mt-4 flex items-center gap-3">
           <div className="flex flex-1 gap-1.5" aria-hidden>
-            {Array.from({ length: MAX_SIDES }, (_, slot) => (
+            {Array.from({ length: maxSides }, (_, slot) => (
               <motion.span
                 key={slot}
                 animate={{
@@ -106,7 +105,7 @@ export function SideDishModal({ dish, availableSides, onConfirm, onSkip }: SideD
             aria-live="polite"
             className="shrink-0 font-heading text-[11px] font-semibold tabular-nums text-brand-light/65"
           >
-            {selected.size} de {MAX_SIDES}
+            {selected.size} de {maxSides}
           </span>
         </div>
       </header>
@@ -124,7 +123,7 @@ export function SideDishModal({ dish, availableSides, onConfirm, onSkip }: SideD
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
                   {items.map((side, itemIndex) => {
                     const isActive = selected.has(side.id);
-                    const isFull = !isActive && selected.size >= MAX_SIDES;
+                    const isFull = !isActive && selected.size >= maxSides;
                     const selectedOrder = selectedSides.findIndex((selectedSide) => selectedSide.id === side.id) + 1;
 
                     return (

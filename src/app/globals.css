@@ -180,6 +180,9 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    /* Recorta desbordes horizontales en pantallas pequeñas sin crear un
+       contenedor de scroll: position: sticky sigue funcionando. */
+    overflow-x: clip;
   }
 
   body {

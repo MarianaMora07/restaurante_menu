@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
@@ -25,6 +25,9 @@ export const metadata: Metadata = {
   description:
     "Descubre nuestra carta, promociones exclusivas y el Menú del Día de JOSWIL RESTAURANTE. Consulta disponibilidad al instante por WhatsApp.",
 };
+
+/** viewport-fit=cover para que env(safe-area-inset-bottom) aplique en iOS. */
+export const viewport: Viewport = { viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

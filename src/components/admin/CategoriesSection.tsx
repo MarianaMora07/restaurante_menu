@@ -160,7 +160,7 @@ function CategoryFormModal({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5 p-6">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5 overflow-y-auto p-6">
         <Field label="Nombre">
           <input
             type="text"
