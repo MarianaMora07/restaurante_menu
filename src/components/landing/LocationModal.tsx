@@ -78,12 +78,8 @@ export function LocationModal({ schedule, isOpen, onClose }: LocationModalProps)
   if (!mounted) return null;
 
   const address = siteConfig.address.trim();
-  const mapsUrl = address
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
-    : null;
-  const embedUrl = address
-    ? `https://maps.google.com/maps?q=${encodeURIComponent(address)}&hl=es&z=16&output=embed`
-    : null;
+  const mapsUrl = siteConfig.mapsUrl;
+  const embedUrl = siteConfig.mapEmbedUrl;
   const slots = getScheduleSlots(schedule);
   const hours = slots.length
     ? slots

@@ -3,6 +3,14 @@
 import { useMemo, useState } from 'react';
 import { Bike, Building2, ClipboardList, FileText, MapPin, Search, X } from 'lucide-react';
 import type { Order } from '@/types/database';
+import {
+  addCaracasDays,
+  caracasDateKey,
+  caracasDayFromInput,
+  caracasEndOfDay,
+  caracasStartOfDay,
+  getCaracasNow,
+} from '@/lib/schedule';
 import { cn, formatBolivares, formatPrice } from '@/lib/utils';
 
 interface HistorySectionProps {
@@ -21,17 +29,26 @@ const PERIODS: { value: FilterPeriod; label: string }[] = [
   { value: 'custom', label: 'Rango personalizado' },
 ];
 
-function startOfDay(date: Date): Date {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
+const caracasDate = new Intl.DateTimeFormat('es-VE', {
+  timeZone: 'America/Caracas',
+  day: '2-digit',
+  month: 'long',
+  year: 'numeric',
+});
 
-function endOfDay(date: Date): Date {
-  const d = new Date(date);
-  d.setHours(23, 59, 59, 999);
-  return d;
-}
+const caracasPeriod = new Intl.DateTimeFormat('es-VE', {
+  timeZone: 'America/Caracas',
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+});
+
+const caracasTime = new Intl.DateTimeFormat('es-VE', {
+  timeZone: 'America/Caracas',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
 
 function getDateRange(
   period: FilterPeriod,
@@ -39,56 +56,46 @@ function getDateRange(
   customTo: string
 ): { from: Date; to: Date } {
   const now = new Date();
-  const today = startOfDay(now);
+  const today = caracasStartOfDay(now);
 
   switch (period) {
     case 'today':
-      return { from: today, to: endOfDay(now) };
+      return { from: today, to: caracasEndOfDay(now) };
     case 'yesterday': {
-      const yesterday = new Date(today);
-      yesterday.setDate(yesterday.getDate() - 1);
-      return { from: yesterday, to: endOfDay(yesterday) };
+      const yesterday = addCaracasDays(now, -1);
+      return { from: yesterday, to: caracasEndOfDay(yesterday) };
     }
     case 'week': {
-      const weekStart = new Date(today);
-      weekStart.setDate(weekStart.getDate() - weekStart.getDay());
-      return { from: weekStart, to: endOfDay(now) };
+      const { day } = getCaracasNow(now);
+      return { from: addCaracasDays(now, -day), to: caracasEndOfDay(now) };
     }
     case 'month': {
-      const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-      return { from: monthStart, to: endOfDay(now) };
+      const [year, month] = caracasDateKey(now).split('-').map(Number);
+      return {
+        from: new Date(Date.UTC(year, month - 1, 1, 4, 0, 0, 0)),
+        to: caracasEndOfDay(now),
+      };
     }
     case 'custom': {
-      const from = customFrom ? startOfDay(new Date(customFrom)) : today;
-      const to = customTo ? endOfDay(new Date(customTo)) : endOfDay(now);
-      return { from, to };
+      const from = (customFrom && caracasDayFromInput(customFrom)) || today;
+      const toDate = (customTo && caracasDayFromInput(customTo)) || now;
+      return { from, to: caracasEndOfDay(toDate) };
     }
     case 'all':
     default:
-      return { from: new Date(0), to: endOfDay(now) };
+      return { from: new Date(0), to: caracasEndOfDay(now) };
   }
 }
 
 function formatPeriodLabel(from: Date, to: Date): string {
-  const fmt = new Intl.DateTimeFormat('es-VE', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-  return `${fmt.format(from)} – ${fmt.format(to)}`;
+  return `${caracasPeriod.format(from)} – ${caracasPeriod.format(to)}`;
 }
 
 function groupByDate(orders: Order[]): Map<string, Order[]> {
   const map = new Map<string, Order[]>();
-  const fmt = new Intl.DateTimeFormat('es-VE', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  });
 
   for (const order of orders) {
-    const d = new Date(order.created_at);
-    const key = fmt.format(d);
+    const key = caracasDate.format(new Date(order.created_at));
     const list = map.get(key) ?? [];
     list.push(order);
     map.set(key, list);
@@ -98,8 +105,11 @@ function groupByDate(orders: Order[]): Map<string, Order[]> {
 }
 
 function formatTime(iso: string): string {
-  const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return caracasTime.format(new Date(iso));
+}
+
+function formatDate(iso: string): string {
+  return caracasPeriod.format(new Date(iso));
 }
 
 export function HistorySection({ orders }: HistorySectionProps) {
@@ -188,7 +198,7 @@ export function HistorySection({ orders }: HistorySectionProps) {
         const sidesStr = sides.length > 0 ? ` + ${sides.join(', ')}` : '';
         rows.push([
           order.order_number != null ? `#${String(order.order_number).padStart(4, '0')}` : '-',
-          new Date(order.created_at).toLocaleDateString('es-VE'),
+          formatDate(order.created_at),
           formatTime(order.created_at),
           order.customer_name?.trim() || 'Sin nombre',
           order.pickup_type === 'delivery' ? `Delivery${order.delivery_zone ? ` (${order.delivery_zone})` : ''}` : 'Tienda',
@@ -208,7 +218,7 @@ export function HistorySection({ orders }: HistorySectionProps) {
         margin: { left: 10, right: 10 },
       });
 
-      doc.save(`reporte-ventas-${new Date().toISOString().slice(0, 10)}.pdf`);
+      doc.save(`reporte-ventas-${caracasDateKey(new Date())}.pdf`);
     } catch (err) {
       console.error('Error generando PDF:', err);
     } finally {

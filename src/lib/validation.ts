@@ -91,8 +91,8 @@ export const ScheduleSchema = z.object({
     )
     .length(7)
     .refine(
-      (days) => days.every((d) => !d.isOpen || d.open < d.close),
-      'La hora de cierre debe ser posterior a la de apertura.'
+      (days) => days.every((d) => !d.isOpen || d.open !== d.close),
+      'La hora de apertura y cierre no pueden ser iguales.'
     ),
 });
 

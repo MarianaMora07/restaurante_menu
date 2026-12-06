@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { CalendarClock, Save } from 'lucide-react';
 import type { RestaurantSchedule, ScheduleDay } from '@/types/database';
 import { saveSchedule } from '@/app/actions/settings';
@@ -15,6 +16,7 @@ interface ScheduleSectionProps {
 const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function ScheduleSection({ schedule }: ScheduleSectionProps) {
+  const router = useRouter();
   const [enabled, setEnabled] = useState(schedule.enabled);
   const [days, setDays] = useState<ScheduleDay[]>(() =>
     [...schedule.days].sort((a, b) => a.day - b.day)
@@ -38,9 +40,6 @@ export function ScheduleSection({ schedule }: ScheduleSectionProps) {
       if (d.open === d.close) {
         return `${DAY_LABELS[d.day]}: la hora de apertura y cierre no pueden ser iguales (${formatTime12(d.open)}).`;
       }
-      if (d.open > d.close) {
-        return `${DAY_LABELS[d.day]}: el cierre (${formatTime12(d.close)}) debe ser posterior a la apertura (${formatTime12(d.open)}).`;
-      }
     }
     return null;
   }, [days]);
@@ -61,7 +60,8 @@ export function ScheduleSection({ schedule }: ScheduleSectionProps) {
       return;
     }
     setSaved(true);
-  }, [enabled, days, validateDays]);
+    router.refresh();
+  }, [enabled, days, router, validateDays]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -91,7 +91,7 @@ export function ScheduleSection({ schedule }: ScheduleSectionProps) {
 
         <p className="mb-4 text-xs leading-relaxed text-brand-light/40">
           {enabled
-            ? 'Cuando el horario está activo, el sitio público muestra una pantalla de "cerrado" fuera de las horas configuradas (hora de Venezuela, UTC-4).'
+            ? 'Cuando el horario está activo, el sitio público muestra la pantalla de cerrado fuera de estas horas (hora de Venezuela). Si el cierre es más temprano que la apertura, el turno sigue hasta el día siguiente.'
             : 'Activa el horario para bloquear el menú público cuando el restaurante esté cerrado.'}
         </p>
 
@@ -127,6 +127,7 @@ export function ScheduleSection({ schedule }: ScheduleSectionProps) {
                   />
                   <span className="hidden text-[11px] font-medium whitespace-nowrap text-brand-primary/80 sm:inline">
                     {formatTime12(d.open)} – {formatTime12(d.close)}
+                    {d.open > d.close ? ' · cierra al día siguiente' : ''}
                   </span>
                 </>
               ) : (

@@ -56,7 +56,9 @@ export function RestaurantClosedView({ schedule }: RestaurantClosedViewProps) {
                   >
                     <span className="font-medium text-brand-light/70">{DAY_LABELS[d.day]}</span>
                     <span className={d.isOpen ? 'font-semibold text-brand-light' : 'font-semibold text-brand-light/35'}>
-                      {d.isOpen ? `${formatTime12(d.open)} – ${formatTime12(d.close)}` : 'Cerrado'}
+                      {d.isOpen
+                        ? `${formatTime12(d.open)} – ${formatTime12(d.close)}${d.open > d.close ? ' (día siguiente)' : ''}`
+                        : 'Cerrado'}
                     </span>
                   </li>
                 ))}

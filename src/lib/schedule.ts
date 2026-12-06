@@ -10,14 +10,18 @@ export const DAY_LABELS = [
   'Sábado',
 ] as const;
 
+const CARACAS_TZ = 'America/Caracas';
+/** Venezuela no cambia la hora: medianoche en Caracas es 04:00 UTC. */
+const CARACAS_UTC_OFFSET_HOURS = 4;
+
 /** Fecha/hora actual en la zona horaria de Venezuela (America/Caracas, UTC-4). */
 export function getCaracasNow(now: Date = new Date()): { day: number; minutes: number } {
   const fmt = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Caracas',
+    timeZone: CARACAS_TZ,
     weekday: 'short',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
+    hourCycle: 'h23',
   });
   const parts = fmt.formatToParts(now);
   const weekday = parts.find((p) => p.type === 'weekday')?.value ?? '';
@@ -34,9 +38,45 @@ export function getCaracasNow(now: Date = new Date()): { day: number; minutes: n
     Sat: 6,
   };
   const day = weekdayMap[weekday] ?? now.getDay();
-  // hour "24" can appear at midnight in some engines
   const h = hour === 24 ? 0 : hour;
   return { day, minutes: h * 60 + minute };
+}
+
+/** Clave YYYY-MM-DD del día civil en Caracas. */
+export function caracasDateKey(date: Date): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: CARACAS_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((value) => value.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+/** Instante UTC de las 00:00 de ese día en Caracas. */
+export function caracasStartOfDay(date: Date): Date {
+  const [year, month, day] = caracasDateKey(date).split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day, CARACAS_UTC_OFFSET_HOURS, 0, 0, 0));
+}
+
+export function caracasEndOfDay(date: Date): Date {
+  return new Date(caracasStartOfDay(date).getTime() + 24 * 60 * 60 * 1000 - 1);
+}
+
+export function addCaracasDays(date: Date, days: number): Date {
+  return new Date(caracasStartOfDay(date).getTime() + days * 24 * 60 * 60 * 1000);
+}
+
+/** Interpreta YYYY-MM-DD como un día civil de Caracas, no como UTC. */
+export function caracasDayFromInput(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return new Date(Date.UTC(year, month - 1, day, CARACAS_UTC_OFFSET_HOURS, 0, 0, 0));
 }
 
 function toMinutes(hhmm: string): number {
@@ -105,22 +145,41 @@ export function getScheduleSlots(schedule: RestaurantSchedule | null | undefined
   return slots;
 }
 
+function dayEntry(schedule: RestaurantSchedule, day: number) {
+  return schedule.days.find((entry) => entry.day === day);
+}
+
+/** Tramo del mismo día. Si cierra después de medianoche, aquí solo cuenta hasta las 24:00. */
+function coversSameDay(open: string, close: string, minutes: number): boolean {
+  const openM = toMinutes(open);
+  const closeM = toMinutes(close);
+  if (openM === closeM) return false;
+  if (openM < closeM) return minutes >= openM && minutes < closeM;
+  return minutes >= openM;
+}
+
+/** Cola de un horario que empezó ayer y cierra hoy de madrugada. */
+function coversMorningSpill(open: string, close: string, minutes: number): boolean {
+  const openM = toMinutes(open);
+  const closeM = toMinutes(close);
+  if (openM <= closeM) return false;
+  return minutes < closeM;
+}
+
 export function isScheduleOpen(
   schedule: RestaurantSchedule | null | undefined,
   now: Date = new Date()
 ): boolean {
-  // Sin horaria configurada (enabled=false) el restaurante se considera abierto.
+  // Sin horario activo el restaurante se considera abierto.
   if (!schedule || !schedule.enabled) return true;
 
   const { day, minutes } = getCaracasNow(now);
-  const today = schedule.days.find((d) => d.day === day);
-  if (!today || !today.isOpen) return false;
+  const today = dayEntry(schedule, day);
+  const yesterday = dayEntry(schedule, (day + 6) % 7);
 
-  const openM = toMinutes(today.open);
-  const closeM = toMinutes(today.close);
-  // Soporte para horario que cruza la medianoche (ej: 18:00 – 02:00).
-  if (openM <= closeM) return minutes >= openM && minutes < closeM;
-  return minutes >= openM || minutes < closeM;
+  if (today?.isOpen && coversSameDay(today.open, today.close, minutes)) return true;
+  if (yesterday?.isOpen && coversMorningSpill(yesterday.open, yesterday.close, minutes)) return true;
+  return false;
 }
 
 /** Próxima apertura a partir de la horaria (para el mensaje de "cerrado"). */
@@ -136,10 +195,15 @@ export function getNextOpening(
     })
     .filter((x): x is { offset: number; entry: (typeof schedule.days)[number] } => Boolean(x.entry));
 
+  let laterThisWeek: { day: number; open: string } | null = null;
+
   for (const { offset, entry } of ordered) {
     if (!entry.isOpen) continue;
-    const openM = toMinutes(entry.open);
-    if (offset > 0 || minutes < openM) return { day: entry.day, open: entry.open };
+    if (offset === 0 && minutes >= toMinutes(entry.open)) {
+      laterThisWeek = { day: entry.day, open: entry.open };
+      continue;
+    }
+    return { day: entry.day, open: entry.open };
   }
-  return null;
+  return laterThisWeek;
 }

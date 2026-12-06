@@ -22,7 +22,7 @@ import type {
   RestaurantSchedule,
 } from '@/types/database';
 import { formatBolivares, formatPrice } from '@/lib/utils';
-import { isScheduleOpen } from '@/lib/schedule';
+import { caracasDateKey, isScheduleOpen } from '@/lib/schedule';
 
 interface DashboardOverviewProps {
   categories: Category[];
@@ -32,17 +32,6 @@ interface DashboardOverviewProps {
   rateConfig: RateConfig;
   schedule: RestaurantSchedule;
   onNavigate: (section: AdminSection) => void;
-}
-
-function caracasDateKey(date: Date): string {
-  const parts = new Intl.DateTimeFormat('en', {
-    timeZone: 'America/Caracas',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date);
-  const part = (type: string) => parts.find((value) => value.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
 function formatOrderTime(createdAt: string): string {
